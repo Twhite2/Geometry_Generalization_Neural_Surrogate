@@ -22,3 +22,15 @@ The hashes above are those of the original freeze (commit 727f8ab). Files change
 | `configs/protocol.md` | `4045d3ff403b16ad01fc2b7b86c2592f0f5ca0221327d29297c3beec26d1d8e3` |
 
 `splits/splits.json` and `splits/normalization.json` are unchanged.
+
+## Commit IDs after message rewrite (2026-12-24)
+
+Commit messages were rewritten on 2026-12-24 to remove a co-author line. File contents
+are byte-identical (same git trees), so all hashes above still hold; only commit IDs changed.
+References to `727f8ab` in `configs/protocol.md` mean the freeze commit now listed as `311b26c`.
+
+| original | after rewrite | commit |
+|---|---|---|
+| `727f8ab` | `311b26c` | Freeze unseen-shape split, normalisation and RQ2 regions |
+| `4f04bbe` | `057e56e` | Track src/data |
+| `5ceb13d` | `c24d230` | Amendment 1: 0.08 m sensitivity cut-off |

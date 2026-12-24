@@ -78,8 +78,29 @@ Each node belongs to exactly one region, assigned in priority order:
 - **Validation** every 10 epochs (AirfRANS `val_iter`) on a fixed 32k-node sample of each
   validation simulation; the checkpoint with the lowest validation loss is the one evaluated.
 - Precision: float32 with TF32 matrix multiplication, the same for every model.
-- **Parameter target and tuning grid: pending (decision 2026-12-24).** AirfRANS baselines
-  for reference: MLP 19,988, GraphSAGE 29,204, PointNet 75,244 parameters.
+- **Parameter target (decided 2026-12-24): 75,000 parameters, ±10%**, for every model
+  (the AirfRANS PointNet has 75,244; MLP 19,988 and GraphSAGE 29,204). At this size the
+  graph model fits the 8 GB GPU without recomputation at every tuned depth.
+- **Tuning grid (decided 2026-12-24, before any tuning run):** depth {2, 4, 6} (width
+  re-solved for each depth to stay inside the ±10% band) × learning rate {3e-4, 1e-3,
+  3e-3} = 9 trials per model, each 50 epochs with the same OneCycle schedule compressed to
+  50 epochs, seed 0, validation every 10 epochs, unseen-shape split (train/val only).
+- **Selection rule (fixed in advance, applied by script):** the trial with the lowest
+  best validation loss is chosen; it is written with all 9 trial results to
+  `runs/tune/chosen.json` and `reports/tuning.md`. The tuned models are baseline, sdf,
+  point_cloud and mesh_graph. The ablation variants (a, c, d) are **not tuned separately**:
+  they use the point_cloud model's chosen depth and learning rate, so that only the input
+  features differ from variant b (= point_cloud).
+- **Run order** (`scripts/run_queue.py`): (1) tune baseline, sdf, point_cloud; (2) their
+  main runs and the ablation; (3) tune mesh_graph; (4) mesh_graph main runs; (5) timing.
+  The graph model goes last only because it is ~10× slower; its tuning uses only its own
+  validation losses and the fixed rule above, so results of other models cannot influence it.
+  Small-model jobs run up to 3 at a time; graph jobs and the timing benchmark run alone.
+- **Interruptions:** training state is saved every epoch and a stopped run resumes from the
+  last finished epoch with the same data sample (verified: bit-identical for the MLP models).
+- **Reproducibility note:** graph-model training is not bit-for-bit repeatable, because GPU
+  scatter-add sums messages in arbitrary order (two identical runs differ by ~2e-5 in loss
+  after 6 epochs); all other models repeat exactly. This is far below seed-to-seed spread.
 - Code: `src/models/surrogates.py`, `src/train.py`; size/speed probe in
   `reports/model_probe.md`.
 
@@ -143,7 +164,9 @@ Code: `src/eval/` (`metrics.py`, `forces.py`, `predict.py`, `evaluate.py`, `stat
   the airfoil (distance field via KD-tree over the airfoil polyline; normals), data
   preparation, graph construction, forward passes (= model-only time), force computation.
   End-to-end = sum. Formal numbers: 2 warm-up runs, then median of 5 repeats, batch size 1,
-  hardware recorded. Speed-up = 1,500 s (OpenFOAM, 25 min on 16 cores) / end-to-end time.
+  hardware recorded. Run on the seed-0 unseen-shape model of each representation, on the
+  first 20 unseen-shape test simulations, after all training has finished and with no other
+  job on the GPU (`scripts/run_timing.py` → `reports/timing.csv`). Speed-up = 1,500 s (OpenFOAM, 25 min on 16 cores) / end-to-end time.
   Mesh generation is excluded on both sides.
 - **Surface and boundary-layer profiles:** Cp and Cf along the airfoil, and vertical
   boundary-layer profiles at x = 0.1, 0.3, 0.6, 0.9 on both sides, for prediction and CFD.

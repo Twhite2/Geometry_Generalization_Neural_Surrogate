@@ -128,6 +128,43 @@ def set_rng_state(st):
     torch.cuda.set_rng_state_all(st["cuda"])
 
 
+class Tracker:
+    """MLflow logging that can never stop training: several jobs share one SQLite store, so a
+    locked database or any other tracking error is reported and skipped."""
+
+    def __init__(self, enabled, db):
+        self.on, self.db, self.run_id = enabled, db, None
+
+    def _call(self, what, fn):
+        if not self.on:
+            return
+        try:
+            fn()
+        except Exception as e:   # noqa: BLE001
+            print(f"warning: MLflow {what} failed ({type(e).__name__}: {e}); training goes on",
+                  flush=True)
+
+    def start(self, task, name, params, run_id=None):
+        def go():
+            import mlflow
+            mlflow.set_tracking_uri(f"sqlite:///{self.db}")
+            mlflow.set_experiment(task)
+            if run_id is not None:
+                mlflow.start_run(run_id=run_id)
+            else:
+                mlflow.start_run(run_name=name)
+                mlflow.log_params(params)
+            self.run_id = mlflow.active_run().info.run_id
+        self.run_id = run_id
+        self._call("start", go)
+
+    def metrics(self, values, step=None):
+        self._call("log", lambda: __import__("mlflow").log_metrics(values, step=step))
+
+    def end(self):
+        self._call("end", lambda: __import__("mlflow").end_run())
+
+
 def run_dir(args):
     tag = f"d{args.depth}_p{args.target_params // 1000}k_lr{args.lr:g}_e{args.epochs}_s{args.seed}"
     return os.path.join(args.out, args.task, args.rep, tag)
@@ -148,6 +185,7 @@ def main(argv=None):
     ap.add_argument("--max-val-sims", type=int, default=None, help="smoke tests only")
     ap.add_argument("--out", default="runs")
     ap.add_argument("--mlflow", action="store_true", help="log to the local MLflow store")
+    ap.add_argument("--mlflow-db", default="mlruns.db")
     ap.add_argument("--eval-test", action="store_true", help="FINAL RUNS ONLY: evaluate on test")
     ap.add_argument("--restart", action="store_true",
                     help="discard any saved state of this run and train from scratch")
@@ -232,17 +270,11 @@ def main(argv=None):
               f"(session {sessions}, {hours_before:.2f} h so far)", flush=True)
     config["sessions"] = sessions
 
-    if args.mlflow:
-        import mlflow
-        mlflow.set_tracking_uri("sqlite:///mlruns.db")
-        mlflow.set_experiment(args.task)
-        if mlflow_run_id is not None:
-            mlflow.start_run(run_id=mlflow_run_id)
-        else:
-            mlflow.start_run(run_name=os.path.relpath(out, args.out))
-            mlflow.log_params({k: v for k, v in config.items()
-                               if k not in ("out", "restart", "sessions")})
-        mlflow_run_id = mlflow.active_run().info.run_id
+    tracker = Tracker(args.mlflow, args.mlflow_db)
+    tracker.start(args.task, os.path.relpath(out, args.out),
+                  {k: v for k, v in config.items() if k not in ("out", "restart", "sessions")},
+                  run_id=mlflow_run_id)
+    mlflow_run_id = tracker.run_id
 
     def write_history():
         import pandas as pd
@@ -291,8 +323,7 @@ def main(argv=None):
                 best = (vl, epoch)
                 atomic_save(model.state_dict(), os.path.join(out, "best.pt"))
         history.append(row)
-        if args.mlflow:
-            mlflow.log_metrics({k: v for k, v in row.items() if k != "epoch"}, step=epoch)
+        tracker.metrics({k: v for k, v in row.items() if k != "epoch"}, step=epoch)
         msg = f"epoch {epoch + 1}/{args.epochs} train {row['train_loss']:.4f}"
         if "val_loss" in row:
             msg += f" val {row['val_loss']:.4f}"
@@ -322,8 +353,8 @@ def main(argv=None):
         with open(config_path + ".tmp", "w") as f:
             json.dump(config, f, indent=1)
         os.replace(config_path + ".tmp", config_path)
-    if args.mlflow and not reuse_config:
-        mlflow.log_metrics(dict(train_hours=config["train_hours"], best_val_loss=best[0],
+    if not reuse_config:
+        tracker.metrics(dict(train_hours=config["train_hours"], best_val_loss=best[0],
                                 peak_gpu_gb=config["peak_gpu_gb"]))
 
     if args.eval_test:
@@ -334,10 +365,8 @@ def main(argv=None):
         df.to_csv(os.path.join(out, "test_per_sim.csv"))
         summ = evaluate.summarize(df)
         summ.to_json(os.path.join(out, "test_summary.json"), indent=1)
-        if args.mlflow:
-            mlflow.log_metrics({k: float(v) for k, v in summ.items() if np.isfinite(v)})
-    if args.mlflow:
-        mlflow.end_run()
+        tracker.metrics({k: float(v) for k, v in summ.items() if np.isfinite(v)})
+    tracker.end()
     print(f"done: {out}  params {config['n_params']:,}  best val {best[0]:.4f} at epoch "
           f"{best[1] + 1}  {config['train_hours']:.2f} h")
     return out

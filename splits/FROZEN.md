@@ -57,3 +57,15 @@ Files changed by Amendment 2 (validation rerun: all 24 checks passed):
 |---|---|
 | `src/eval/evaluate.py` | `ee942a855b02a70d5c2498d422c1b2f0fff3a2573671465981b543aba0450c6f` |
 | `configs/protocol.md` | `54be5cddad60fa916cbd5f8bda2eef613b52c1547030a3a4904bf064f8786be6` |
+
+## Model size, tuning grid and run order (2026-12-24, before any tuning run)
+
+Parameter target 75,000 (±10%); tuning grid depth {2, 4, 6} × learning rate {3e-4, 1e-3, 3e-3}, 50 epochs, seed 0, unseen-shape train/val; selection by lowest validation loss, applied by script; run order and timing protocol (configs/protocol.md Sections 4–5). Recorded before any tuning or main run; the queue was checked end to end on a smoke test only (6 training simulations, 2–3 epochs, no test simulations).
+
+| file | sha256 |
+|---|---|
+| `configs/protocol.md` | `36dcaaaa8ab2308ffad51cda42640ddaa4ac2017eabcee077711178bf141e541` |
+| `src/runplan.py` | `2eb39c01bf2b63a35101f75d898d0c7597baa59cd57bfe9cc720d66a22cac829` |
+| `src/train.py` | `398e1f5626f88d35e988a396d0aa4de8fc339336c1b96580346b7328fd51caa5` |
+| `scripts/run_queue.py` | `95b7f1e4bfd6b6bcaaec6e96e0c27b4805200ba3104120eef7410ddfad22f315` |
+| `scripts/run_timing.py` | `a20ff61bf29890c429a2506e073c23fc7bf0860a61150f29cd446dfe655e85eb` |

@@ -34,3 +34,17 @@ References to `727f8ab` in `configs/protocol.md` mean the freeze commit now list
 | `727f8ab` | `311b26c` | Freeze unseen-shape split, normalisation and RQ2 regions |
 | `4f04bbe` | `057e56e` | Track src/data |
 | `5ceb13d` | `c24d230` | Amendment 1: 0.08 m sensitivity cut-off |
+
+## Evaluation pipeline (2026-12-24)
+
+Built and validated on validation simulations only (reports/eval_check.md: all checks passed), before any model was trained.
+
+| file | sha256 |
+|---|---|
+| `src/eval/metrics.py` | `8feb0a5ab39df0216adbcebb325c3e5968cd146a5e6eca22f8ba728ace236038` |
+| `src/eval/forces.py` | `fdb2e57a1ce76c99d351c627447f8cb1e20264ffcaf490cffcb789a4d2940bb8` |
+| `src/eval/predict.py` | `590b39d348a2175111c3e75516cfa4cf0358e3c52974b6ed98761c7152476b5d` |
+| `src/eval/evaluate.py` | `a7d7a50a39a5faeee60bf4d283433aa002cbbc6ae519c745a802723c82b3a3c0` |
+| `src/eval/stats.py` | `1c1396e995b09a9a61f53b5e134ab94796d55d1376df4e53fa97bd87a977e3e1` |
+| `src/eval/profiles.py` | `c6cdd690e81bbce21c67a0184b6ef295070979fe238ad01661d6fe164ee22a58` |
+| `reference/reference_coefficients.csv` | `ddecdaeeed618393fa262f82aff7e22340a0c187323a9239fed51208c29b7cc6` |

@@ -82,6 +82,45 @@ Each node belongs to exactly one region, assigned in priority order:
 - Laptop vs cloud GPU: decided after one timed pilot run per model (week 4).
 - Experiment tracking: local MLflow.
 
+## 6. Evaluation pipeline (week 3, built 2026-12-24)
+
+Code: `src/eval/` (`metrics.py`, `forces.py`, `predict.py`, `evaluate.py`, `stats.py`,
+`profiles.py`, `regions.py`). Validation: `scripts/check_eval.py` →
+`reports/eval_check.md`, run on 10 validation simulations only; all checks passed.
+
+- **Field accuracy:** normalised MSE per field over volume (non-surface) nodes, their mean
+  `mse_vol_all` (primary), surface-pressure MSE, relative L2 per field (physical units).
+- **Lift and drag:** predicted fields go through the AirfRANS library's own force
+  computation; reference coefficients precomputed in `reference/reference_coefficients.csv`.
+  Per simulation: relative and absolute error. Per run: mean and median relative error,
+  Spearman correlation, share within 5%. Also reported per NACA family.
+- **Regions:** normalised MSE per region and field at 0.02 m, plus every sensitivity cut-off
+  (supporting only).
+- **Generalization gap:** run-level mean error on the unseen-shape test set divided by that on
+  the full-data test set, per metric.
+- **Statistics:** seed-averaged per-simulation errors; paired two-sided Wilcoxon; Holm within
+  each metric; median paired difference and matched-pairs rank-biserial correlation with 95%
+  bootstrap CIs (2,000 resamples of test airfoils); every comparison reported.
+- **Timing (RQ3):** per simulation, components measured separately: geometry features from
+  the airfoil (distance field via KD-tree over the airfoil polyline; normals), data
+  preparation, graph construction, forward passes (= model-only time), force computation.
+  End-to-end = sum. Formal numbers: 2 warm-up runs, then median of 5 repeats, batch size 1,
+  hardware recorded. Speed-up = 1,500 s (OpenFOAM, 25 min on 16 cores) / end-to-end time.
+  Mesh generation is excluded on both sides.
+- **Surface and boundary-layer profiles:** Cp and Cf along the airfoil, and vertical
+  boundary-layer profiles at x = 0.1, 0.3, 0.6, 0.9 on both sides, for prediction and CFD.
+
+Findings from the validation run:
+- The airfoil `.vtp` point order is not contour order (3 jumps per airfoil). Force
+  integration in the AirfRANS library uses the line cells and is unaffected; our tangents
+  and distance-field timing use the cell connectivity / point normals.
+- With a dummy network, force computation (~0.44 s, CPU) dominates end-to-end time; the
+  distance field (~0.25 s) costs more to build than the radius graph (~0.06 s).
+- **Open question (before training):** relative CL error is dominated by near-zero-lift
+  cases (training set: 31 of 720 with |CL| < 0.05; for a uniform |ΔCL| = 0.02 the mean
+  relative error is 9.3% vs a median of 3.0%). The primary-metric choice for CL is to be
+  settled and recorded here before any model is trained.
+
 ## Amendments
 
 ### Amendment 1: 0.08 m boundary-layer sensitivity value (2026-12-24)

@@ -5,8 +5,10 @@ summarize         -> run-level numbers: means, Spearman of CD/CL, share of CD/CL
 generalization_gap-> unseen-shape error / full-data (in-distribution) error, per metric
 benchmark_timing  -> RQ3 timing: warm-up, then repeated end-to-end runs, medians reported
 
-Primary metrics (Section 3.4.5): mse_vol_all, cd_rel_err, cl_rel_err on the unseen-shape test
-set. Everything else is secondary; regional sensitivity columns (reg<delta>_*) are supporting.
+Primary metrics (Section 3.4.5, Amendment 2): mse_vol_all, cd_rel_err, cl_abs_err on the
+unseen-shape test set. Lift uses ABSOLUTE error because relative CL error is dominated by
+near-zero-lift airfoils; cl_rel_err is kept as a secondary metric for comparison with AirfRANS.
+Everything else is secondary; regional sensitivity columns (reg<delta>_*) are supporting.
 """
 import time
 
@@ -18,7 +20,8 @@ from src.data import cache, columns as C
 from src.data.representations import get as get_rep
 from . import forces, metrics, predict
 
-PRIMARY = ["mse_vol_all", "cd_rel_err", "cl_rel_err"]
+PRIMARY = ["mse_vol_all", "cd_rel_err", "cl_abs_err"]   # Amendment 2
+SECONDARY_FORCES = ["cl_rel_err", "cd_abs_err"]
 
 
 def evaluate_simulation(name, pred, normalizer, ref, meta=None, sim=None):
@@ -72,7 +75,7 @@ def summarize(df):
     if "family" in df:
         for fam, g in df.groupby("family"):
             tag = fam.replace("-", "")
-            for m in PRIMARY:
+            for m in PRIMARY + SECONDARY_FORCES:
                 s[f"mean_{m}_{tag}"] = g[m].mean()
             for c in ("cd", "cl"):
                 s[f"spearman_{c}_{tag}"] = stats.spearmanr(g[f"{c}_pred"], g[f"{c}_true"]).statistic
@@ -81,7 +84,8 @@ def summarize(df):
 
 def generalization_gap(summary_unseen, summary_full, metric_names=None):
     """Ratio of unseen-shape to in-distribution error (closer to 1 = more robust)."""
-    metric_names = metric_names or PRIMARY + [f"mse_vol_{f}" for f in metrics.FIELDS]
+    metric_names = metric_names or (PRIMARY + SECONDARY_FORCES
+                                    + [f"mse_vol_{f}" for f in metrics.FIELDS])
     return {f"gap_{m}": summary_unseen[f"mean_{m}"] / summary_full[f"mean_{m}"]
             for m in metric_names}
 

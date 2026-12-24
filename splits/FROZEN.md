@@ -48,3 +48,12 @@ Built and validated on validation simulations only (reports/eval_check.md: all c
 | `src/eval/stats.py` | `1c1396e995b09a9a61f53b5e134ab94796d55d1376df4e53fa97bd87a977e3e1` |
 | `src/eval/profiles.py` | `c6cdd690e81bbce21c67a0184b6ef295070979fe238ad01661d6fe164ee22a58` |
 | `reference/reference_coefficients.csv` | `ddecdaeeed618393fa262f82aff7e22340a0c187323a9239fed51208c29b7cc6` |
+
+## Amendment 2 (2026-12-24): absolute error as the primary lift metric
+
+Files changed by Amendment 2 (validation rerun: all 24 checks passed):
+
+| file | sha256 after Amendment 2 |
+|---|---|
+| `src/eval/evaluate.py` | `ee942a855b02a70d5c2498d422c1b2f0fff3a2573671465981b543aba0450c6f` |
+| `configs/protocol.md` | `54be5cddad60fa916cbd5f8bda2eef613b52c1547030a3a4904bf064f8786be6` |

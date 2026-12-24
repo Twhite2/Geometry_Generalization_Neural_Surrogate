@@ -47,10 +47,10 @@
 
 | representation | geometry | data | graph | model | forces | end-to-end | speed-up vs OpenFOAM |
 |---|---|---|---|---|---|---|---|
-| baseline | 0 ms | 31 ms | 0 ms | 3.3 ms | 434 ms | 0.47 s | 3210x |
-| sdf | 256 ms | 32 ms | 0 ms | 3.3 ms | 437 ms | 0.73 s | 2049x |
-| point_cloud | 1 ms | 30 ms | 0 ms | 3.3 ms | 434 ms | 0.47 s | 3205x |
-| mesh_graph | 0 ms | 30 ms | 58 ms | 3.5 ms | 437 ms | 0.53 s | 2825x |
+| baseline | 0 ms | 31 ms | 0 ms | 3.3 ms | 382 ms | 0.42 s | 3588x |
+| sdf | 256 ms | 30 ms | 0 ms | 3.2 ms | 381 ms | 0.68 s | 2213x |
+| point_cloud | 1 ms | 33 ms | 0 ms | 3.3 ms | 383 ms | 0.42 s | 3582x |
+| mesh_graph | 0 ms | 33 ms | 58 ms | 3.6 ms | 381 ms | 0.48 s | 3157x |
 
 Hardware: NVIDIA GeForce RTX 4060 Laptop GPU; AMD Ryzen 9 7845HX with Radeon Graphics; torch 2.15.0+cu132. Median of 3 repeats on 3 simulations, batch size 1.
 

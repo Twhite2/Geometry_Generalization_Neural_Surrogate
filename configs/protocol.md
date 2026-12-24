@@ -93,7 +93,11 @@ Code: `src/eval/` (`metrics.py`, `forces.py`, `predict.py`, `evaluate.py`, `stat
 - **Lift and drag:** predicted fields go through the AirfRANS library's own force
   computation; reference coefficients precomputed in `reference/reference_coefficients.csv`.
   Per simulation: relative and absolute error. Per run: mean and median relative error,
-  Spearman correlation, share within 5%. Also reported per NACA family.
+  mean absolute error, Spearman correlation, share within 5%. Also reported per NACA family.
+- **Primary metrics** (unseen-shape test set; these define the headline comparison):
+  `mse_vol_all`, drag **relative** error `cd_rel_err`, lift **absolute** error
+  `cl_abs_err` (Amendment 2). Secondary for comparison with AirfRANS: `cl_rel_err`,
+  `cd_abs_err`, Spearman correlations.
 - **Regions:** normalised MSE per region and field at 0.02 m, plus every sensitivity cut-off
   (supporting only).
 - **Generalization gap:** run-level mean error on the unseen-shape test set divided by that on
@@ -116,10 +120,9 @@ Findings from the validation run:
   and distance-field timing use the cell connectivity / point normals.
 - With a dummy network, force computation (~0.44 s, CPU) dominates end-to-end time; the
   distance field (~0.25 s) costs more to build than the radius graph (~0.06 s).
-- **Open question (before training):** relative CL error is dominated by near-zero-lift
-  cases (training set: 31 of 720 with |CL| < 0.05; for a uniform |ΔCL| = 0.02 the mean
-  relative error is 9.3% vs a median of 3.0%). The primary-metric choice for CL is to be
-  settled and recorded here before any model is trained.
+- **Resolved by Amendment 2:** relative CL error is dominated by near-zero-lift cases, so
+  the primary lift metric is the absolute CL error; relative CL error stays as a secondary
+  metric.
 
 ## Amendments
 
@@ -134,4 +137,23 @@ Findings from the validation run:
   existing cut-offs contained at most 67% of those profiles. With 0.08 m, 98% are contained.
 - **Evidence used:** training simulations of the unseen-shape split only (29 simulations,
   angle of attack −4.9° to 14.9°). No validation or test simulation was opened.
+- **Timing:** made before any model was trained; the test set is untouched.
+
+### Amendment 2: absolute error as the primary lift metric (2026-12-24)
+
+- **Date:** 2026-12-24, after the evaluation-pipeline commit `09a2bc9` of the same day.
+- **Change:** the primary lift metric is the **absolute** error of the lift coefficient,
+  |CL_pred − CL_true|, instead of the relative error. The relative CL error is still computed
+  and reported as a secondary metric, for comparison with AirfRANS. Drag is unchanged: its
+  primary metric stays the relative error, because CD never approaches zero (0.007–0.035).
+- **Reason:** relative error divides by the true lift, which is close to zero for some
+  airfoils at small angles of attack. On the training set, 31 of 720 simulations have
+  |CL| < 0.05 and 3 have |CL| < 0.01. For a model with the same absolute lift error (0.02)
+  on every airfoil, the mean relative error would be 9.3% against a median of 3.0%, with the
+  five lowest-lift airfoils supplying 14% of the mean. The headline number would describe a
+  handful of airfoils rather than the model. CL is already dimensionless, so its absolute
+  error compares fairly across airfoils.
+- **Evidence used:** reference lift coefficients of the 720 training simulations of the
+  unseen-shape split only. Reference coefficients were computed for all 1,000 simulations
+  (needed for evaluation), but only the training values were examined.
 - **Timing:** made before any model was trained; the test set is untouched.

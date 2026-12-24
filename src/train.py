@@ -9,6 +9,15 @@ Validation every ``val_every`` epochs (AirfRANS: 10) on a FIXED 32k-node sample 
 validation simulation; the checkpoint with the lowest validation loss is kept (best.pt) as well
 as the final one (last.pt).
 
+Interruptions (Ctrl+C, kill, crash, power cut, sleep): the full training state (model,
+optimiser, scheduler, epoch, history, best-so-far, RNG states, OOM-fallback flag, MLflow run
+id, elapsed time) is written to ckpt.pt at the end of every epoch, atomically and fsync'ed,
+with the previous one kept as ckpt_prev.pt. Running the SAME command again resumes from the
+last finished epoch; at most one epoch is lost. The node samples depend only on
+(seed, epoch, simulation), so the resumed run sees exactly the data an uninterrupted run
+would. A finished run is skipped; a run that finished training but not --eval-test only
+evaluates. ``--restart`` discards the saved state and starts again.
+
 The test set is never touched unless ``--eval-test`` is given (final runs only; never during
 pilots or tuning).
 
@@ -33,6 +42,9 @@ from src.models.surrogates import build, n_params
 
 SURF_WEIGHT = 1.0
 VAL_SAMPLE_SEED = 10_000
+# arguments that define the run: a resumed run must have been started with the same values
+RUN_KEYS = ("rep", "task", "seed", "depth", "target_params", "lr", "epochs", "val_every",
+            "max_train_sims", "max_val_sims")
 
 
 def airfrans_loss(out, y, surf):
@@ -73,6 +85,49 @@ def validate(model, batches, rep, dev):
     return tot / n, (vol / n).tolist(), (sur / n).tolist()
 
 
+def atomic_save(obj, path):
+    """Write to a temporary file, fsync, then rename: a crash or power cut mid-write leaves the
+    previous file intact instead of a truncated one."""
+    tmp = path + ".tmp"
+    with open(tmp, "wb") as f:
+        torch.save(obj, f)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+
+
+def save_state(out, state):
+    ck = os.path.join(out, "ckpt.pt")
+    if os.path.exists(ck):
+        os.replace(ck, os.path.join(out, "ckpt_prev.pt"))
+    atomic_save(state, ck)
+
+
+def load_state(out):
+    """Latest readable training state, or None. Falls back to ckpt_prev.pt if ckpt.pt is
+    unreadable."""
+    for name in ("ckpt.pt", "ckpt_prev.pt"):
+        path = os.path.join(out, name)
+        if os.path.exists(path):
+            try:
+                return torch.load(path, map_location="cpu", weights_only=False)
+            except Exception as e:   # noqa: BLE001 - any unreadable file: try the older one
+                print(f"warning: could not read {path} ({e}); trying the previous one")
+    return None
+
+
+def rng_state():
+    return dict(python=random.getstate(), numpy=np.random.get_state(),
+                torch=torch.get_rng_state(), cuda=torch.cuda.get_rng_state_all())
+
+
+def set_rng_state(st):
+    random.setstate(st["python"])
+    np.random.set_state(st["numpy"])
+    torch.set_rng_state(st["torch"])
+    torch.cuda.set_rng_state_all(st["cuda"])
+
+
 def run_dir(args):
     tag = f"d{args.depth}_p{args.target_params // 1000}k_lr{args.lr:g}_e{args.epochs}_s{args.seed}"
     return os.path.join(args.out, args.task, args.rep, tag)
@@ -94,6 +149,8 @@ def main(argv=None):
     ap.add_argument("--out", default="runs")
     ap.add_argument("--mlflow", action="store_true", help="log to the local MLflow store")
     ap.add_argument("--eval-test", action="store_true", help="FINAL RUNS ONLY: evaluate on test")
+    ap.add_argument("--restart", action="store_true",
+                    help="discard any saved state of this run and train from scratch")
     args = ap.parse_args(argv)
 
     dev = "cuda"
@@ -107,6 +164,27 @@ def main(argv=None):
     normz = Normalizer.from_file("splits/normalization.json", args.task)
     out = run_dir(args)
     os.makedirs(out, exist_ok=True)
+
+    state = None
+    if args.restart:
+        for name in ("ckpt.pt", "ckpt_prev.pt", "config.json", "history.csv", "best.pt",
+                     "last.pt", "test_per_sim.csv", "test_summary.json"):
+            if os.path.exists(os.path.join(out, name)):
+                os.remove(os.path.join(out, name))
+    else:
+        state = load_state(out)
+    if state is not None:
+        saved = {k: state["args"].get(k) for k in RUN_KEYS}
+        now = {k: vars(args)[k] for k in RUN_KEYS}
+        if saved != now:
+            diff = {k: (saved[k], now[k]) for k in RUN_KEYS if saved[k] != now[k]}
+            raise SystemExit(f"{out} holds a run started with different settings {diff} "
+                             "(saved, now); use the original command, or --restart")
+        done_training = state["epoch"] + 1 >= args.epochs
+        if done_training and (not args.eval_test
+                              or os.path.exists(os.path.join(out, "test_summary.json"))):
+            print(f"already finished: {out}")
+            return out
 
     model = build(rep, args.depth, args.target_params, seed=args.seed).to(dev).train()
     if rep.graph:   # try the faster path first; switch to checkpointing only on OOM
@@ -133,17 +211,46 @@ def main(argv=None):
                   total_steps=total_steps, surf_weight=SURF_WEIGHT, git_commit=git_commit(),
                   gpu=torch.cuda.get_device_name(0), torch=torch.__version__, graph_checkpoint=False)
 
+    history, best, start_epoch, hours_before, peak_before, sessions = (
+        [], (float("inf"), -1), 0, 0.0, 0.0, 1)
+    mlflow_run_id = None
+    if state is not None:
+        model.load_state_dict(state["model"])
+        opt.load_state_dict(state["opt"])
+        sched.load_state_dict(state["sched"])
+        set_rng_state(state["rng"])
+        history, best = state["history"], tuple(state["best"])
+        start_epoch = state["epoch"] + 1
+        hours_before, peak_before = state["train_hours"], state["peak_gpu_gb"]
+        sessions = state["sessions"] + 1
+        mlflow_run_id = state.get("mlflow_run_id")
+        if state["config"].get("graph_checkpoint"):
+            config["graph_checkpoint"] = True
+            for blk in model.core.blocks:
+                blk.use_checkpoint = True
+        print(f"resuming {out} after epoch {start_epoch}/{args.epochs} "
+              f"(session {sessions}, {hours_before:.2f} h so far)", flush=True)
+    config["sessions"] = sessions
+
     if args.mlflow:
         import mlflow
         mlflow.set_tracking_uri("sqlite:///mlruns.db")
         mlflow.set_experiment(args.task)
-        mlflow.start_run(run_name=os.path.relpath(out, args.out))
-        mlflow.log_params({k: v for k, v in config.items() if k not in ("out",)})
+        if mlflow_run_id is not None:
+            mlflow.start_run(run_id=mlflow_run_id)
+        else:
+            mlflow.start_run(run_name=os.path.relpath(out, args.out))
+            mlflow.log_params({k: v for k, v in config.items()
+                               if k not in ("out", "restart", "sessions")})
+        mlflow_run_id = mlflow.active_run().info.run_id
 
-    history, best = [], (float("inf"), -1)
+    def write_history():
+        import pandas as pd
+        pd.DataFrame(history).to_csv(os.path.join(out, "history.csv"), index=False)
+
     t_start = time.time()
     torch.cuda.reset_peak_memory_stats()
-    for epoch in range(args.epochs):
+    for epoch in range(start_epoch, args.epochs):
         sampler.set_epoch(epoch)
         t_ep, tot, n = time.time(), 0.0, 0
         for b in loader:
@@ -182,7 +289,7 @@ def main(argv=None):
                        **{f"val_surf_{f}": v for f, v in zip("uvpn", vsur)})
             if vl < best[0]:
                 best = (vl, epoch)
-                torch.save(model.state_dict(), os.path.join(out, "best.pt"))
+                atomic_save(model.state_dict(), os.path.join(out, "best.pt"))
         history.append(row)
         if args.mlflow:
             mlflow.log_metrics({k: v for k, v in row.items() if k != "epoch"}, step=epoch)
@@ -190,15 +297,32 @@ def main(argv=None):
         if "val_loss" in row:
             msg += f" val {row['val_loss']:.4f}"
         print(msg + f" ({row['epoch_s']:.0f} s)", flush=True)
+        # end-of-epoch state: everything needed to continue exactly from the next epoch
+        save_state(out, dict(
+            epoch=epoch, args=vars(args), config=config, model=model.state_dict(),
+            opt=opt.state_dict(), sched=sched.state_dict(), rng=rng_state(),
+            history=history, best=best, sessions=sessions, mlflow_run_id=mlflow_run_id,
+            train_hours=hours_before + (time.time() - t_start) / 3600,
+            peak_gpu_gb=max(peak_before, torch.cuda.max_memory_allocated() / 2**30)))
+        write_history()
 
-    torch.save(model.state_dict(), os.path.join(out, "last.pt"))
-    config.update(train_hours=(time.time() - t_start) / 3600, best_val_loss=best[0],
-                  best_epoch=best[1], peak_gpu_gb=torch.cuda.max_memory_allocated() / 2**30)
-    import pandas as pd
-    pd.DataFrame(history).to_csv(os.path.join(out, "history.csv"), index=False)
-    with open(os.path.join(out, "config.json"), "w") as f:
-        json.dump(config, f, indent=1)
-    if args.mlflow:
+    config_path = os.path.join(out, "config.json")
+    finished_before = state is not None and start_epoch >= args.epochs
+    reuse_config = finished_before and os.path.exists(config_path)
+    if reuse_config:   # trained in an earlier session; only evaluate
+        with open(config_path) as f:
+            config = json.load(f)
+    else:   # (also when a crash came between the last checkpoint and config.json)
+        atomic_save(model.state_dict(), os.path.join(out, "last.pt"))
+        config.update(train_hours=(state["train_hours"] if finished_before else
+                                   hours_before + (time.time() - t_start) / 3600),
+                      best_val_loss=best[0], best_epoch=best[1],
+                      peak_gpu_gb=max(peak_before, torch.cuda.max_memory_allocated() / 2**30))
+        write_history()
+        with open(config_path + ".tmp", "w") as f:
+            json.dump(config, f, indent=1)
+        os.replace(config_path + ".tmp", config_path)
+    if args.mlflow and not reuse_config:
         mlflow.log_metrics(dict(train_hours=config["train_hours"], best_val_loss=best[0],
                                 peak_gpu_gb=config["peak_gpu_gb"]))
 

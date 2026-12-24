@@ -5,3 +5,6 @@ __pycache__/
 wandb/
 mlruns/
 checkpoints/
+runs/
+mlruns.db
+runs_smoke/

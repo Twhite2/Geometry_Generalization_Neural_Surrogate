@@ -57,11 +57,34 @@ class SampledAirfRANS(torch.utils.data.Dataset):
     def __len__(self):
         return len(self.names)
 
-    def __getitem__(self, i):
+    def __getitem__(self, key):
+        # key is (epoch, i) when driven by EpochSampler (persistent workers), or a plain index
+        epoch, i = key if isinstance(key, tuple) else (self.epoch, key)
         arr = cache.load(self.names[i], self.cache_dir)
-        rng = np.random.default_rng((self.seed, self.epoch, i))
+        rng = np.random.default_rng((self.seed, epoch, i))
         idx = rng.choice(len(arr), size=min(self.n_sample, len(arr)), replace=False)
         return make_data(arr, idx, self.rep, self.norm, self.names[i])
+
+
+class EpochSampler(torch.utils.data.Sampler):
+    """Shuffles simulations each epoch and passes the epoch to the dataset with every index.
+
+    Lives in the main process, so persistent DataLoader workers (which hold their own copy of
+    the dataset) still draw a new node sample every epoch, reproducibly from (seed, epoch, i).
+    """
+
+    def __init__(self, n, seed=0):
+        self.n, self.seed, self.epoch = n, seed, 0
+
+    def set_epoch(self, epoch):
+        self.epoch = epoch
+
+    def __len__(self):
+        return self.n
+
+    def __iter__(self):
+        perm = np.random.default_rng((self.seed, self.epoch, 7)).permutation(self.n)
+        return iter([(self.epoch, int(i)) for i in perm])
 
 
 def full_mesh_chunks(name, rep, normalizer, chunk=N_SAMPLE, seed=0, cache_dir=cache.CACHE_DIR):

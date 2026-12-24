@@ -68,9 +68,43 @@ Each node belongs to exactly one region, assigned in priority order:
   settings for every split and seed.
 - Equal parameter counts do not mean equal compute: training time, prediction time and peak
   GPU memory are reported for every model (RQ3).
-- Training settings (optimiser, schedule, epochs, batch size 1) follow AirfRANS; exact values
-  to be copied from the AirfRANS reference configuration in week 4 and recorded here.
-- Loss: volume MSE + surface MSE (summed), as in AirfRANS.
+- **Training settings** (copied 2026-12-24 from the AirfRANS reference implementation,
+  github.com/Extrality/AirfRANS, `params.yaml` and `train.py`): Adam, learning rate 1e-3,
+  OneCycleLR with max_lr = learning rate over (n_train + 1) × epochs steps (PyTorch defaults
+  otherwise), **398 epochs**, batch size 1, a new random 32,000-node sample of every
+  training simulation each epoch.
+- **Loss** (AirfRANS `MSE_weighted`, weight 1): mean over the four normalised fields of the
+  MSE on volume nodes + the same on surface nodes.
+- **Validation** every 10 epochs (AirfRANS `val_iter`) on a fixed 32k-node sample of each
+  validation simulation; the checkpoint with the lowest validation loss is the one evaluated.
+- Precision: float32 with TF32 matrix multiplication, the same for every model.
+- **Parameter target and tuning grid: pending (decision 2026-12-24).** AirfRANS baselines
+  for reference: MLP 19,988, GraphSAGE 29,204, PointNet 75,244 parameters.
+- Code: `src/models/surrogates.py`, `src/train.py`; size/speed probe in
+  `reports/model_probe.md`.
+
+### Model design (fixed before training, 2026-12-24)
+
+- Every model: shared per-node **encoder** MLP [in_dim, 64, 64] → representation-specific
+  **core** (64 → 64) → shared **decoder** MLP [64, 64, 4]. Encoder and decoder have fixed
+  width 64 in every model, so they are identical apart from the encoder's input width;
+  size matching adjusts only the core width h. GELU activations; LayerNorm, never BatchNorm
+  (AirfRANS uses batch statistics even at inference, which would make predictions depend
+  on how a mesh is chunked).
+- **Neural field** (sdf) and **baseline**: residual MLP blocks on [latent, Fourier features
+  of the normalised coordinates]; 32 random frequencies, σ = 2, fixed (not tuned). The
+  baseline is the same core without the distance input.
+- **PointNet** (point_cloud and the ablation variants): L per-point layers, max-pool to a
+  global feature of width 2h, concatenated to every point, L per-point layers.
+- **Graph** (mesh_graph): L message-passing blocks over the radius graph; message =
+  MLP(x_src, x_dst, edge displacement and distance), **mean**-aggregated at the receiving
+  node (degrees range from 0 to 64), residual node update with LayerNorm. Departures from
+  full MeshGraphNets, forced by the 8 GB GPU and measured in `reports/model_probe.md`: no
+  persistent edge latent between blocks and no LayerNorm on the 1.66M edge messages (per-edge
+  LayerNorm alone took ~60% of GPU time). No self-loops (AirfRANS GraphSAGE adds them; our
+  residual update already carries each node's own state). Exact re-orderings used for
+  memory/speed (edge batching, checkpointing when memory runs out, the first message layer
+  applied per node) change no result (verified to 1e-15).
 
 ## 5. Evaluation
 

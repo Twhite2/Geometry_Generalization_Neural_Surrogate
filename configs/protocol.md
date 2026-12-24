@@ -214,3 +214,25 @@ Findings from the validation run:
   unseen-shape split only. Reference coefficients were computed for all 1,000 simulations
   (needed for evaluation), but only the training values were examined.
 - **Timing:** made before any model was trained; the test set is untouched.
+
+### Amendment 3: compiled training (2026-12-24)
+
+- **Date:** 2026-12-24, 12:25–12:45, after the first 3 tuning trials (baseline, depth 2) had
+  finished and 3 more had reached epoch 6. No main run had started; no test simulation had
+  been opened.
+- **Change:** training and validation forward passes use `torch.compile` (default mode).
+  Same model, data, float32 + TF32 precision and settings. Test evaluation and the RQ3 timing
+  benchmark stay **uncompiled for every model**, so prediction times remain comparable.
+  The graph block's fast path processes all edges in one pass (edge slices only with
+  memory-saving recomputation), which avoided recompilation for every edge count. Compared
+  with the 8-slice version: outputs and gradients equal to 1e-7, same peak memory.
+- **Reason:** the GPU was 99% busy with tiny operations; compiled steps are 1.6–3.9× faster
+  (non-graph) and 1.8–1.9× faster (graph), which shortens the experiment by several days.
+- **Evidence:** `reports/compile_check.md` (`scripts/bench_compile.py`): the same initial
+  weights and samples, eager vs compiled. In full float32 they agree to ~1e-7 (outputs and
+  losses); under TF32 they differ by ~1e-4, the TF32 rounding level (the graph model
+  differs by as much between two eager runs). Training simulations only.
+- **Consequence:** the 6 tuning trials started without compilation were set aside
+  (`runs_smoke/eager_tuning_before_compile/`) and re-run compiled, so every tuning trial and
+  main run uses the same code. Training times (RQ3) are therefore all compiled-training
+  times, including ~10–40 s of compilation per run.

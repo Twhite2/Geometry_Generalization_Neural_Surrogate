@@ -36,15 +36,17 @@ STAGES = [("tune_small", "Tune baseline, SDF, point cloud", 3),
           ("timing", "Timing benchmark (RQ3)", 1)]
 SLOTS = {k: s for k, _, s in STAGES}
 
-# model-only ms per training step at 75k parameters (reports/model_probe.md); used for time
+# model-only ms per training step at 75k parameters with torch.compile
+# (reports/compile_check.md; depth 6 of the small models extrapolated); used for time
 # estimates until real epochs have been measured
-PROBE_MS = {"baseline": {2: 8.7, 4: 12.4, 6: 13.9}, "sdf": {2: 8.1, 4: 11.6, 6: 13.9},
-            "point_cloud": {2: 19.3, 4: 18.2, 6: 17.7},
-            "mesh_graph": {2: 132.4, 4: 193.4, 6: 236.2}}
+PROBE_MS = {"baseline": {2: 5.4, 4: 6.8, 6: 7.5}, "sdf": {2: 5.4, 4: 6.8, 6: 7.5},
+            "point_cloud": {2: 5.6, 4: 6.8, 6: 7.5},
+            "mesh_graph": {2: 71.3, 4: 101.7, 6: 119.9}}
 for _a in ABLATION:
     PROBE_MS[_a] = PROBE_MS["point_cloud"]
 OVERHEAD = 1.15          # data loading, validation: added to probe estimates
-SHARED_SLOWDOWN = 1.3    # assumed per-job slowdown when 3 jobs share the GPU (until measured)
+SHARED_SLOWDOWN = 3.2    # per-job slowdown with 3 jobs sharing the GPU (measured 2026-12-24:
+                         # 20.1 s/epoch each vs 8.7 ms x 720 alone; the GPU is the limit)
 EVAL_S_PER_SIM = 2.5     # full-mesh prediction + forces per test simulation (estimate)
 TIMING_HOURS = 0.4
 

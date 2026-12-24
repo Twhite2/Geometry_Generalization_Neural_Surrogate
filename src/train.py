@@ -187,6 +187,8 @@ def main(argv=None):
     ap.add_argument("--mlflow", action="store_true", help="log to the local MLflow store")
     ap.add_argument("--mlflow-db", default="mlruns.db")
     ap.add_argument("--eval-test", action="store_true", help="FINAL RUNS ONLY: evaluate on test")
+    ap.add_argument("--no-compile", action="store_true",
+                    help="train without torch.compile (default: compiled, same maths)")
     ap.add_argument("--restart", action="store_true",
                     help="discard any saved state of this run and train from scratch")
     args = ap.parse_args(argv)
@@ -269,6 +271,12 @@ def main(argv=None):
         print(f"resuming {out} after epoch {start_epoch}/{args.epochs} "
               f"(session {sessions}, {hours_before:.2f} h so far)", flush=True)
     config["sessions"] = sessions
+    # torch.compile fuses the many small GPU operations of these small models (1.5-3.9x
+    # faster); same float32/TF32 maths: compiled vs eager agree to 1e-7 in full float32,
+    # differences under TF32 are TF32 rounding (reports/compile_check.md). The weights stay in
+    # `model`, so checkpoints and evaluation (eager, every model) are unaffected.
+    fwd = model if args.no_compile else torch.compile(model)
+    config["compiled"] = not args.no_compile
 
     tracker = Tracker(args.mlflow, args.mlflow_db)
     tracker.start(args.task, os.path.relpath(out, args.out),
@@ -289,7 +297,7 @@ def main(argv=None):
             b = attach_graph(b.to(dev, non_blocking=True), rep)
             oom = False
             try:
-                loss, _, _ = airfrans_loss(model(b), b.y, b.surf)
+                loss, _, _ = airfrans_loss(fwd(b), b.y, b.surf)
                 opt.zero_grad(set_to_none=True)
                 loss.backward()
             except torch.cuda.OutOfMemoryError:
@@ -307,7 +315,7 @@ def main(argv=None):
                     blk.use_checkpoint = True
                 config["graph_checkpoint"] = True
                 print("graph: out of memory without checkpointing; switched it on", flush=True)
-                loss, _, _ = airfrans_loss(model(b), b.y, b.surf)
+                loss, _, _ = airfrans_loss(fwd(b), b.y, b.surf)
                 loss.backward()
             opt.step()
             sched.step()
@@ -316,7 +324,7 @@ def main(argv=None):
         row = dict(epoch=epoch, train_loss=tot / n, lr=sched.get_last_lr()[0],
                    epoch_s=time.time() - t_ep)
         if (epoch + 1) % args.val_every == 0 or epoch == args.epochs - 1:
-            vl, vvol, vsur = validate(model, val_batches, rep, dev)
+            vl, vvol, vsur = validate(fwd, val_batches, rep, dev)
             row.update(val_loss=vl, **{f"val_vol_{f}": v for f, v in zip("uvpn", vvol)},
                        **{f"val_surf_{f}": v for f, v in zip("uvpn", vsur)})
             if vl < best[0]:

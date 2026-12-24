@@ -69,3 +69,15 @@ Parameter target 75,000 (±10%); tuning grid depth {2, 4, 6} × learning rate {3
 | `src/train.py` | `398e1f5626f88d35e988a396d0aa4de8fc339336c1b96580346b7328fd51caa5` |
 | `scripts/run_queue.py` | `95b7f1e4bfd6b6bcaaec6e96e0c27b4805200ba3104120eef7410ddfad22f315` |
 | `scripts/run_timing.py` | `a20ff61bf29890c429a2506e073c23fc7bf0860a61150f29cd446dfe655e85eb` |
+
+## Amendment 3 (2026-12-24): compiled training
+
+Files after Amendment 3 (evidence: reports/compile_check.md):
+
+| file | sha256 |
+|---|---|
+| `configs/protocol.md` | `4266c5786fe17d6cb75a53e0af25dbfecbed96f31d7ba245ecee6665a42ae93f` |
+| `src/train.py` | `89b8db7e43ccd597b02321def36fc4d328263b11cc081bf4dd724093866b4049` |
+| `src/models/surrogates.py` | `dbf679efce2076e780a33c8b5d9e7ce924ffe641c45b1a08282857d278cb544d` |
+| `src/runplan.py` | `36079b3bf315fb41b12b208725975657c29ee9260b1e15dccb8617fe58797ff0` |
+| `reports/compile_check.md` | `82015ea3ec49ffeae256bd9accbc92a9aca9750ea5227f4d056550fef8351a3a` |

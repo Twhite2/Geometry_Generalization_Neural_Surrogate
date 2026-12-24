@@ -93,8 +93,9 @@ class GraphBlock(nn.Module):
     at the receiving node, residual node update.
 
     Memory: a 32k-node sample has ~1.66M edges, so per-edge activations dominate. Edges are
-    processed in ``edge_chunks`` slices; during training each slice is checkpointed (recomputed
-    in the backward pass), so peak memory scales with E / edge_chunks. This changes only speed
+    processed in ``edge_chunks`` slices, each checkpointed (recomputed in the backward pass),
+    when training runs out of memory, so peak memory scales with E / edge_chunks; otherwise
+    all edges go in one pass. This changes only speed
     and memory, never the result. No persistent edge latent is carried between blocks (the
     simplification of MeshGraphNets that makes the model fit an 8 GB GPU).
 
@@ -122,14 +123,18 @@ class GraphBlock(nn.Module):
 
     def forward(self, x, edge_attr, src, dst, inv_deg):
         a_src, a_dst = self.w_src(x), self.w_dst(x)          # node-level, then gathered
-        agg = torch.zeros_like(x)
-        for sl in torch.arange(len(src), device=src.device).tensor_split(self.edge_chunks):
-            args = (a_src, a_dst, edge_attr[sl], src[sl], dst[sl])
-            if self.training and self.use_checkpoint:
-                agg = agg + torch.utils.checkpoint.checkpoint(self._messages, *args,
-                                                              use_reentrant=False)
-            else:
-                agg = agg + self._messages(*args)
+        if self.training and self.use_checkpoint:
+            # memory-saving mode: slices recomputed in the backward pass
+            agg = torch.zeros_like(x)
+            for sl in torch.arange(len(src), device=src.device).tensor_split(self.edge_chunks):
+                agg = agg + torch.utils.checkpoint.checkpoint(
+                    self._messages, a_src, a_dst, edge_attr[sl], src[sl], dst[sl],
+                    use_reentrant=False)
+        else:
+            # one pass over all edges: slicing without checkpointing saves no memory (every
+            # slice's activations are kept for the backward pass anyway), and the
+            # edge-count-dependent slicing makes torch.compile recompile for each sample
+            agg = self._messages(a_src, a_dst, edge_attr, src, dst)
         agg = agg * inv_deg                                   # mean over incoming messages
         return x + self.node(torch.cat([x, agg], dim=1))
 

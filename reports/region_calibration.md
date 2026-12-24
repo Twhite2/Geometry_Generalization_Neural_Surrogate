@@ -30,6 +30,7 @@ Share of profiles whose delta_99 fits inside each cut-off:
 | 0.01 m | 50% | 3% |
 | 0.02 m | 78% | 28% |
 | 0.04 m | 92% | 67% |
+| 0.08 m | 100% | 98% |
 
 ## Region sizes (% of mesh nodes; mean over the same simulations)
 
@@ -38,6 +39,7 @@ Share of profiles whose delta_99 fits inside each cut-off:
 |       0.01 |            8.78 |            41.60 |   7.48 |       42.14 |
 |       0.02 |            8.78 |            46.29 |   7.48 |       37.45 |
 |       0.04 |            8.78 |            51.17 |   7.48 |       32.57 |
+|       0.08 |            8.78 |            57.16 |   6.45 |       27.61 |
 
 Minimum node count per region in any one simulation (main cut-off 0.02 m):  
 trailing_edge 15,220, boundary_layer 73,441, wake 13,330, far_field 61,080

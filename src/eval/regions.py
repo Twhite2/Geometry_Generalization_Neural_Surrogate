@@ -12,14 +12,23 @@ Each node belongs to exactly ONE region, assigned in this priority order:
                    cropped domain
   3 far_field      everything else (control region)
 
-Sensitivity: the boundary-layer cut-off is also evaluated at 0.01 m and 0.04 m.
+Sensitivity: the boundary-layer cut-off is also evaluated at 0.01, 0.04 and 0.08 m
+(0.08 m added by Amendment 1, configs/protocol.md). Sensitivity results are supporting
+results only and are NOT part of the Holm-corrected main tests.
+
+Interaction: because the trailing-edge region has priority, part of the thick suction-side
+boundary layer at high angles of attack (delta_99 up to ~0.08 m near x = 1) is counted
+under trailing_edge, not boundary_layer.
+
+The wake band is an approximation: at high angles the real wake leaves the trailing edge
+flatter than the free-stream line before turning towards it.
 """
 import numpy as np
 
 TE = np.array([1.0, 0.0])
 TE_RADIUS = 0.05
 BL_DELTA = 0.02
-BL_SENSITIVITY = (0.01, 0.02, 0.04)
+BL_SENSITIVITY = (0.01, 0.02, 0.04, 0.08)  # 0.08 m: Amendment 1
 WAKE_HALF_WIDTH = 0.10
 REGION_NAMES = ("trailing_edge", "boundary_layer", "wake", "far_field")
 

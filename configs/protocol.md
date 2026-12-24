@@ -40,10 +40,22 @@ Each node belongs to exactly one region, assigned in priority order:
 | 3 | wake | downstream of the trailing edge, within ±0.10 m of the line from (1, 0) along the free-stream direction, to the end of the cropped domain (x ≈ 4.23 m) |
 | 4 | far field | all remaining nodes (control) |
 
-- Sensitivity check: boundary-layer cut-off also at **0.01 m and 0.04 m**.
+- Sensitivity check: boundary-layer cut-off also at **0.01, 0.04 and 0.08 m** (0.08 m added
+  by Amendment 1). The main value stays 0.02 m: raising it would pull outer flow into the
+  boundary layer on the pressure side and at low angles.
+- **Sensitivity results are supporting results only.** They are reported descriptively and
+  are not part of the Holm-corrected main tests, so they do not enlarge the family of
+  comparisons for the main results.
 - Calibrated on training simulations only (`reports/region_calibration.md`): the 0.02 m
   value contains 78% of measured boundary-layer profiles overall but only 28% on the
   suction side near the trailing edge, where δ99 reaches 0.05–0.08 m at 13–15°.
+- **Region interaction.** Because the trailing-edge region comes first, part of the thick
+  suction-side boundary layer near x = 1 at high angles is counted under "trailing edge",
+  not "boundary layer". At the 0.08 m sensitivity value the boundary layer likewise takes
+  nodes from the start of the wake (wake share 7.5% → 6.5% of nodes).
+- **The wake band is an approximation.** At 15° the real wake leaves the trailing edge
+  flatter than the free-stream line before turning towards it; the ±0.10 m band contains
+  most but not all of it. Listed under threats to validity.
 - Code: `src/eval/regions.py`.
 
 ## 4. Models and tuning (Sections 3.2, 3.4.5)
@@ -72,4 +84,15 @@ Each node belongs to exactly one region, assigned in priority order:
 
 ## Amendments
 
-(none)
+### Amendment 1: 0.08 m boundary-layer sensitivity value (2026-12-24)
+
+- **Date:** 2026-12-24, after the freeze commit `727f8ab` of the same day.
+- **Change:** a fourth boundary-layer sensitivity cut-off, 0.08 m, added to 0.01, 0.02
+  and 0.04 m. The main value (0.02 m), the region definitions and the priority order are
+  unchanged.
+- **Reason:** the planned region calibration found that the suction-side boundary layer
+  near the trailing edge reaches 0.05–0.08 m (δ99) at high angles of attack (13–15°); the
+  existing cut-offs contained at most 67% of those profiles. With 0.08 m, 98% are contained.
+- **Evidence used:** training simulations of the unseen-shape split only (29 simulations,
+  angle of attack −4.9° to 14.9°). No validation or test simulation was opened.
+- **Timing:** made before any model was trained; the test set is untouched.

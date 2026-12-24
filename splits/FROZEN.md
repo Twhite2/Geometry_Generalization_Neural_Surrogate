@@ -11,3 +11,14 @@ Frozen on 2026-12-24, before any model was trained. Any later change must appear
 | `data/Dataset/manifest.json` | `3d1320005bcf3d94df80df2bf8338dd6ce6d394c6beafa14849b4ce1de7def13` |
 
 AirfRANS archive `Dataset.zip`: 10,029,067,577 bytes, Last-Modified 2022-08-11.
+
+## Amendment 1 (2026-12-24): 0.08 m boundary-layer sensitivity value
+
+The hashes above are those of the original freeze (commit 727f8ab). Files changed by Amendment 1:
+
+| file | sha256 after Amendment 1 |
+|---|---|
+| `src/eval/regions.py` | `58f92ad63cd6a0bed87add8bddef970ceb7e502cfa3c3abf9fac75dad52de36d` |
+| `configs/protocol.md` | `4045d3ff403b16ad01fc2b7b86c2592f0f5ca0221327d29297c3beec26d1d8e3` |
+
+`splits/splits.json` and `splits/normalization.json` are unchanged.

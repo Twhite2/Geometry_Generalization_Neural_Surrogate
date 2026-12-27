@@ -258,16 +258,19 @@ def measured_rates(jobs):
         if len(df) < 2:
             continue
         n_train, _ = split_sizes(j.task, "--max-train-sims" in j.extra)
-        r = float(np.median(df.epoch_s.iloc[1:].tail(20))) / n_train
-        rates.setdefault((j.rep, j.depth), []).append(r)
+        r = float(np.median(df.epoch_s.iloc[1:].tail(10))) / n_train   # latest epochs
+        kind = "tune" if j.stage.startswith("tune") else "main"
+        rates.setdefault((j.rep, j.depth, kind), []).append(r)
     return {k: float(np.median(v)) for k, v in rates.items()}
 
 
 def sec_per_sim_epoch(job, rates):
     depth = job.depth if job.depth is not None else 4
-    if (job.rep, depth) in rates:
-        return rates[(job.rep, depth)]
-    same_rep = [(d, r) for (rep, d), r in rates.items() if rep == job.rep]
+    kind = "tune" if job.stage.startswith("tune") else "main"
+    for k in (kind, "main", "tune"):   # same stage first (tuning trials of the graph model
+        if (job.rep, depth, k) in rates:   # ran partly in the slow memory mode, Amendment 4)
+            return rates[(job.rep, depth, k)]
+    same_rep = [(d, r) for (rep, d, _), r in rates.items() if rep == job.rep]
     if same_rep:   # scale a measured depth by the probe's depth ratio
         d, r = same_rep[0]
         return r * PROBE_MS[job.rep][depth] / PROBE_MS[job.rep][d]

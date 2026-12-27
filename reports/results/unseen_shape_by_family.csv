@@ -1,0 +1,7 @@
+model,family,Field MSE (vol.),Drag rel. err.,Lift abs. err.
+No geometry (baseline),4-digit,0.4034 ± 0.0054,2.3897 ± 0.1114,0.2881 ± 0.0148
+No geometry (baseline),5-digit,0.3988 ± 0.0036,1.5489 ± 0.1269,0.0920 ± 0.0142
+Distance field (SDF),4-digit,0.2452 ± 0.0029,2.1102 ± 0.1322,0.2463 ± 0.0138
+Distance field (SDF),5-digit,0.2419 ± 0.0054,1.4520 ± 0.1035,0.0763 ± 0.0024
+Point cloud,4-digit,0.1344 ± 0.0778,20.5607 ± 0.5702,0.1269 ± 0.0370
+Point cloud,5-digit,0.1004 ± 0.0086,22.0921 ± 0.5026,0.0473 ± 0.0035

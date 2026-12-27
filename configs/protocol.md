@@ -263,3 +263,35 @@ Findings from the validation run:
   prediction (`scripts/run_timing.py`).
 - **Power cuts:** two cuts ended runs on a flat battery (24 and 27 Dec). The queue now pauses
   on battery and resumes when mains returns, and starts at login; this changes no result.
+
+### Amendment 5: drag error explained by its pressure and friction parts (2026-12-27, post hoc)
+
+- **Date and status:** 2026-12-27, **after** the test results of the 63 non-graph runs had been
+  seen (graph-model runs still training). This amendment is therefore **post hoc**; it adds
+  supporting analyses and changes **no primary metric, test, or model**.
+- **Finding:** drag relative errors were 1.8–2.0 (baseline, SDF) and ~21 (every model that
+  receives surface normals) on the unseen-shape test set. On validation simulations (no test
+  data used for the diagnosis), the error is dominated by the **viscous (skin-friction)
+  part**, which the AirfRANS force routine takes from the velocity gradient in the
+  micrometre-thick near-wall cells. No model resolves that gradient: the baseline predicts a
+  smooth field (friction drag ≈ 0, i.e. ~100% error on a part worth ~18% of CD), while the
+  normal-aware models predict near-zero surface velocity next to wrong near-wall values and
+  so produce friction drag up to ~40× too large. The pressure part is also poorly predicted
+  by all models (relative errors 2–4) but ranks them like the field errors do.
+- **Checked:** the force pipeline is correct for the reference fields (Section 6). The
+  AirfRANS training repository's `metrics.py` imposes no-slip (surface velocity and ν_t set to
+  zero) before computing forces; the AirfRANS library routine named in this protocol does
+  not. On validation simulations, imposing no-slip changes the point cloud's drag error
+  little and makes the baseline's much larger, so it does not remove the effect.
+- **Decision (author, 2026-12-27):** drag relative error **stays a primary metric**, reported as
+  pre-registered. Added as **supporting, exploratory** analyses, labelled post hoc: per
+  simulation, the pressure and viscous parts of drag and lift (predicted, true, errors) and
+  the drag/lift errors with no-slip imposed (`noslip_*` columns). Exploratory paired tests on
+  these use their own Holm family and are not part of the primary results.
+- **Re-evaluation:** the 63 finished runs were evaluated again from the same checkpoints with
+  the same evaluation seed to add these columns; the original files are kept as `*_v1`, and
+  `reports/reevaluation.md` lists the largest change of any original column per run. Graph
+  runs evaluated after this date include the columns directly.
+- **Threat to validity (to be stated in the thesis):** total-drag error mainly measures how
+  the near-wall velocity gradient is predicted, which none of these 32k-node surrogates
+  resolve; drag rankings must be read together with the pressure/friction split.

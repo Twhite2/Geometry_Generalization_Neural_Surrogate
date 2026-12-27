@@ -1,0 +1,296 @@
+"""Results analysis (protocol Sections 3.4.5 and 5): tables and statistics from finished runs.
+
+Reads every finished main run (runs/main/<task>/<rep>/<tag>/test_per_sim.csv and
+test_summary.json) and writes reports/results.md plus CSV tables in reports/results/.
+Models with fewer than 3 finished seeds on a split are listed as pending and left out of the
+statistics for that split. Re-run any time; it is final once every run has finished.
+
+  RQ1  headline table on the unseen-shape test set (primary metrics, seed mean ± sd),
+       all splits, generalization gap (unseen-shape / full-data), per-family errors,
+       pairwise Wilcoxon tests with Holm correction within each metric and split
+  RQ2  region errors at the main boundary-layer cut-off (0.02 m) on the unseen-shape test set
+  Ablation  fixed PointNet encoder, variants a-d, full-data and unseen-shape splits
+
+Usage (from code/):  .venv/bin/python scripts/analyze.py
+"""
+import glob
+import json
+import os
+import sys
+
+import numpy as np
+import pandas as pd
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from src.eval import stats  # noqa: E402
+from src.eval.evaluate import PRIMARY, SECONDARY_FORCES  # noqa: E402
+from src.eval.metrics import FIELDS  # noqa: E402
+from src.runplan import ABLATION_TASKS, SEEDS, TASKS  # noqa: E402
+
+RUNS = "runs/main"
+OUT_MD = "reports/results.md"
+OUT_DIR = "reports/results"
+MAIN = ["baseline", "sdf", "point_cloud", "mesh_graph"]
+ABL = {"abl_none": "a: coordinates + inlet only", "point_cloud": "b: + normals",
+       "abl_dist": "c: + distance", "abl_both": "d: + normals + distance"}
+LABEL = {"baseline": "No geometry (baseline)", "sdf": "Distance field (SDF)",
+         "point_cloud": "Point cloud", "mesh_graph": "Radius graph"}
+REGIONS = ["trailing_edge", "boundary_layer", "wake", "far_field"]
+METRIC_LABEL = {"mse_vol_all": "Field MSE (vol.)", "cd_rel_err": "Drag rel. err.",
+                "cl_abs_err": "Lift abs. err.", "cl_rel_err": "Lift rel. err.",
+                "cd_abs_err": "Drag abs. err."}
+
+
+def load(task, rep):
+    """Finished seeds of one model on one split: ([per-sim DataFrames], [summary Series])."""
+    sims, summ = [], []
+    for seed in SEEDS:
+        runs = glob.glob(os.path.join(RUNS, task, rep, f"*_s{seed}"))
+        for r in runs:
+            p, s = os.path.join(r, "test_per_sim.csv"), os.path.join(r, "test_summary.json")
+            if os.path.exists(p) and os.path.exists(s):
+                sims.append(pd.read_csv(p, index_col="name").sort_index())
+                with open(s) as f:
+                    summ.append(pd.Series(json.load(f)))
+    return sims, summ
+
+
+def fmt(x, digits=4):
+    if x is None or (isinstance(x, float) and not np.isfinite(x)):
+        return "–"
+    return f"{x:.{digits}f}" if abs(x) >= 1e-3 or x == 0 else f"{x:.2e}"
+
+
+def pm(vals, digits=4):
+    vals = [v for v in vals if np.isfinite(v)]
+    if not vals:
+        return "–"
+    if len(vals) == 1:
+        return fmt(vals[0], digits)
+    return f"{fmt(np.mean(vals), digits)} ± {fmt(np.std(vals, ddof=1), digits)}"
+
+
+def md_table(df, index=True):
+    cols = ([df.index.name or ""] if index else []) + list(df.columns)
+    lines = ["| " + " | ".join(str(c) for c in cols) + " |", "|" + "---|" * len(cols)]
+    for i, row in df.iterrows():
+        cells = ([str(i)] if index else []) + [str(v) for v in row.tolist()]
+        lines.append("| " + " | ".join(cells) + " |")
+    return "\n".join(lines)
+
+
+def comparisons_md(cmp):
+    if cmp is None or cmp.empty:
+        return "_No comparisons (fewer than two complete models)._"
+    rows = []
+    for _, r in cmp.iterrows():
+        sig = "**yes**" if r.significant else "no"
+        rows.append(dict(metric=METRIC_LABEL.get(r.metric, r.metric),
+                         comparison=f"{r.model_a} − {r.model_b}",
+                         **{"median diff [95% CI]": f"{fmt(r.median_diff)} "
+                            f"[{fmt(r.median_diff_ci_low)}, {fmt(r.median_diff_ci_high)}]",
+                            "rank-biserial [95% CI]": f"{r.rank_biserial:.2f} "
+                            f"[{r.rank_biserial_ci_low:.2f}, {r.rank_biserial_ci_high:.2f}]",
+                            "p (Holm)": f"{r.p_holm:.2g}", "significant": sig}))
+    return md_table(pd.DataFrame(rows), index=False)
+
+
+def main():
+    os.makedirs(OUT_DIR, exist_ok=True)
+    data = {(t, r): load(t, r) for t in TASKS for r in set(MAIN) | set(ABL)}
+    complete = {k: len(v[0]) == len(SEEDS) for k, v in data.items()}
+    pending = sorted({f"{r} ({t}: {len(data[(t, r)][0])}/{len(SEEDS)} seeds)"
+                      for (t, r) in data if not complete[(t, r)]
+                      and (r in MAIN or t in ABLATION_TASKS)})
+    md = ["# Results", ""]
+    if pending:
+        md += ["> **Preliminary.** Not finished yet: " + "; ".join(pending)
+               + ". These models are left out of the tables' statistics until all 3 seeds "
+               "are done. Re-run `scripts/analyze.py` when the experiment has finished.", ""]
+    md += ["Test sets as frozen in `splits/splits.json`. Each cell: mean over test simulations, "
+           "then mean ± standard deviation over the 3 training seeds. Primary metrics "
+           "(protocol Section 5): field MSE = normalised volume MSE averaged over u_x, u_y, p, "
+           "ν_t; drag relative error; lift absolute error. Statistics: per-simulation errors "
+           "averaged over seeds, paired two-sided Wilcoxon signed-rank tests, Holm correction "
+           "over all pairwise comparisons within one metric and split; difference = "
+           "error(first) − error(second), negative = first model better.", ""]
+
+    # ------------------------------------------------------------- RQ1 headline
+    def headline(task, models, labels):
+        rows = []
+        for r in models:
+            sims, summ = data[(task, r)]
+            if not sims:
+                continue
+            row = {"model": labels.get(r, r), "seeds": len(sims)}
+            for m in PRIMARY + SECONDARY_FORCES:
+                row[METRIC_LABEL[m]] = pm([s[f"mean_{m}"] for s in summ])
+            for c in ("cd", "cl"):
+                row[f"Spearman {c.upper()}"] = pm([s[f"spearman_{c}"] for s in summ], 3)
+            row["CL within 5%"] = pm([s["share_cl_within_5pct"] for s in summ], 3)
+            rows.append(row)
+        return pd.DataFrame(rows).set_index("model") if rows else None
+
+    t = headline("unseen_shape", MAIN, LABEL)
+    md += ["## RQ1: unseen-shape test set (200 airfoils farthest from the median shape)", "",
+           md_table(t) if t is not None else "_none finished_", ""]
+    t.to_csv(os.path.join(OUT_DIR, "rq1_unseen_shape.csv"))
+
+    # all splits, primary metrics
+    md += ["## All splits: primary metrics", ""]
+    for m in PRIMARY:
+        rows = {}
+        for r in MAIN:
+            rows[LABEL[r]] = {task: pm([s[f"mean_{m}"] for s in data[(task, r)][1]])
+                              for task in TASKS}
+        tab = pd.DataFrame(rows).T
+        tab.index.name = METRIC_LABEL[m]
+        md += [md_table(tab), ""]
+        tab.to_csv(os.path.join(OUT_DIR, f"all_splits_{m}.csv"))
+
+    # generalization gap
+    md += ["## Generalization gap (unseen-shape / full-data test error)", "",
+           "Ratio of run-level mean errors, computed per seed, then mean ± sd over seeds. "
+           "1 = no loss on unseen shapes; larger = more degradation.", ""]
+    rows = {}
+    for r in MAIN:
+        su, sf = data[("unseen_shape", r)][1], data[("full", r)][1]
+        if not su or not sf:
+            continue
+        rows[LABEL[r]] = {METRIC_LABEL[m]: pm([a[f"mean_{m}"] / b[f"mean_{m}"]
+                                               for a, b in zip(su, sf)], 2)
+                          for m in PRIMARY + SECONDARY_FORCES}
+    gap = pd.DataFrame(rows).T
+    gap.index.name = "model"
+    md += [md_table(gap), ""]
+    gap.to_csv(os.path.join(OUT_DIR, "generalization_gap.csv"))
+
+    # per family (unseen shape)
+    md += ["## Unseen-shape test set by NACA family", ""]
+    rows = []
+    for r in MAIN:
+        sims, summ = data[("unseen_shape", r)]
+        for fam, tag in (("4-digit", "4digit"), ("5-digit", "5digit")):
+            if not summ:
+                continue
+            row = {"model": LABEL[r], "family": fam}
+            for m in PRIMARY:
+                row[METRIC_LABEL[m]] = pm([s.get(f"mean_{m}_{tag}", np.nan) for s in summ])
+            rows.append(row)
+    fam = pd.DataFrame(rows)
+    md += [md_table(fam, index=False), ""]
+    fam.to_csv(os.path.join(OUT_DIR, "unseen_shape_by_family.csv"), index=False)
+
+    # statistics per split
+    all_cmp = []
+    md += ["## Pairwise comparisons (Wilcoxon, Holm within metric and split)", ""]
+    for task in TASKS:
+        models = [r for r in MAIN if complete[(task, r)]]
+        if len(models) < 2:
+            continue
+        avg = stats.seed_average({r: data[(task, r)][0] for r in models})
+        cmp = stats.compare_models(avg, PRIMARY)
+        cmp.insert(0, "task", task)
+        all_cmp.append(cmp)
+        miss = [r for r in MAIN if r not in models]
+        note = f" (pending, not compared: {', '.join(miss)})" if miss else ""
+        md += [f"### {task}{note}", "", comparisons_md(cmp), ""]
+    if all_cmp:
+        pd.concat(all_cmp).to_csv(os.path.join(OUT_DIR, "comparisons_main.csv"), index=False)
+
+    # ------------------------------------------------------------- RQ2 regions
+    md += ["## RQ2: error by flow region (unseen-shape test set, 0.02 m boundary layer)", "",
+           "Normalised MSE per region, mean over the four fields (per-field values in "
+           "`reports/results/regions_unseen_shape.csv`). Region priority: trailing edge > "
+           "boundary layer > wake > far field.", ""]
+    rows, per_field = {}, []
+    for r in MAIN:
+        sims, _ = data[("unseen_shape", r)]
+        if not sims:
+            continue
+        row = {}
+        for reg in REGIONS:
+            cols = [f"mse_{reg}_{f}" for f in FIELDS]
+            row[reg.replace("_", " ")] = pm([df[cols].mean(axis=1).mean() for df in sims])
+            for f in FIELDS:
+                per_field.append(dict(model=r, region=reg, field=f,
+                                      mean=np.mean([df[f"mse_{reg}_{f}"].mean() for df in sims]),
+                                      sd=np.std([df[f"mse_{reg}_{f}"].mean() for df in sims],
+                                                ddof=1) if len(sims) > 1 else np.nan))
+        rows[LABEL[r]] = row
+    reg = pd.DataFrame(rows).T
+    reg.index.name = "model"
+    md += [md_table(reg), ""]
+    pd.DataFrame(per_field).to_csv(os.path.join(OUT_DIR, "regions_unseen_shape.csv"),
+                                   index=False)
+
+    # ------------------------------------------------------------- ablation
+    md += ["## Ablation: fixed PointNet encoder, geometric inputs varied", ""]
+    abl_cmp = []
+    for task in ABLATION_TASKS:
+        t = headline(task, list(ABL), ABL)
+        md += [f"### {task}", "", md_table(t) if t is not None else "_none finished_", ""]
+        if t is not None:
+            t.to_csv(os.path.join(OUT_DIR, f"ablation_{task}.csv"))
+        models = [r for r in ABL if complete[(task, r)]]
+        if len(models) >= 2:
+            avg = stats.seed_average({r: data[(task, r)][0] for r in models})
+            cmp = stats.compare_models(avg, PRIMARY)
+            cmp.insert(0, "task", task)
+            abl_cmp.append(cmp)
+            md += [f"Pairwise comparisons, {task}:", "", comparisons_md(cmp), ""]
+    if abl_cmp:
+        pd.concat(abl_cmp).to_csv(os.path.join(OUT_DIR, "comparisons_ablation.csv"),
+                                  index=False)
+
+    # ------------------------------------------------------------- Amendment 5 (post hoc)
+    md += ["## Supporting, post hoc (Amendment 5): drag split into pressure and friction", "",
+           "_Exploratory; added after the non-graph test results were seen. Primary results "
+           "above are unchanged._ Relative errors of total drag, its pressure part and its "
+           "viscous (skin-friction) part; mean predicted vs true friction drag; total drag "
+           "error with no-slip imposed on the surface (AirfRANS `metrics.py` convention).", ""]
+    sup_cols = ["cd_rel_err", "cd_p_rel_err", "cd_v_rel_err", "cd_v_pred", "cd_v_true",
+                "noslip_cd_rel_err", "cl_p_abs_err", "cl_v_abs_err"]
+    sup_label = {"cd_rel_err": "CD rel.", "cd_p_rel_err": "CD pressure rel.",
+                 "cd_v_rel_err": "CD friction rel.", "cd_v_pred": "CD friction pred.",
+                 "cd_v_true": "CD friction true", "noslip_cd_rel_err": "CD rel., no-slip",
+                 "cl_p_abs_err": "CL pressure abs.", "cl_v_abs_err": "CL friction abs."}
+    sup_cmp = []
+    for task in ABLATION_TASKS:
+        rows = []
+        models = MAIN + [r for r in ABL if r not in MAIN]
+        for r in models:
+            sims, _ = data[(task, r)]
+            if not sims or "cd_p_rel_err" not in sims[0]:
+                continue
+            row = {"model": LABEL.get(r, ABL.get(r, r))}
+            for c in sup_cols:
+                row[sup_label[c]] = pm([df[c].mean() for df in sims])
+            rows.append(row)
+        if not rows:
+            md += [f"### {task}", "", "_Not yet re-evaluated (scripts/reevaluate.py)._", ""]
+            continue
+        tab = pd.DataFrame(rows).set_index("model")
+        md += [f"### {task}", "", md_table(tab), ""]
+        tab.to_csv(os.path.join(OUT_DIR, f"supporting_drag_split_{task}.csv"))
+        done = [r for r in MAIN if complete[(task, r)] and "cd_p_rel_err" in data[(task, r)][0][0]]
+        if len(done) >= 2:
+            avg = stats.seed_average({r: data[(task, r)][0] for r in done})
+            cmp = stats.compare_models(avg, ["cd_p_rel_err", "cd_v_rel_err"])
+            cmp.insert(0, "task", task)
+            sup_cmp.append(cmp)
+            md += [f"Exploratory comparisons ({task}; own Holm family per metric):", "",
+                   comparisons_md(cmp.assign(metric=cmp.metric.map(sup_label))), ""]
+    if sup_cmp:
+        pd.concat(sup_cmp).to_csv(os.path.join(OUT_DIR, "supporting_comparisons_drag.csv"),
+                                  index=False)
+
+    with open(OUT_MD, "w") as f:
+        f.write("\n".join(md) + "\n")
+    print(f"wrote {OUT_MD} and {OUT_DIR}/")
+    if pending:
+        print("pending:", "; ".join(pending))
+
+
+if __name__ == "__main__":
+    main()

@@ -66,4 +66,11 @@ def coefficient_errors(pred_c, ref_c):
         out[f"{c}_pred"], out[f"{c}_true"] = pred_c[c], ref_c[c]
         out[f"{c}_abs_err"] = abs(pred_c[c] - ref_c[c])
         out[f"{c}_rel_err"] = abs(pred_c[c] - ref_c[c]) / abs(ref_c[c]) if ref_c[c] != 0 else np.nan
+    # supporting (added 2026-12-27, not primary): pressure and viscous (skin-friction) parts
+    for k in ("cd_p", "cd_v", "cl_p", "cl_v"):
+        if k in pred_c and k in ref_c:
+            out[f"{k}_pred"], out[f"{k}_true"] = pred_c[k], ref_c[k]
+            out[f"{k}_abs_err"] = abs(pred_c[k] - ref_c[k])
+            out[f"{k}_rel_err"] = (abs(pred_c[k] - ref_c[k]) / abs(ref_c[k])
+                                   if ref_c[k] != 0 else np.nan)
     return out

@@ -40,6 +40,10 @@ def evaluate_simulation(name, pred, normalizer, ref, meta=None, sim=None):
     pc = forces.predicted_coefficients(sim, pred)
     row["t_forces"] = time.perf_counter() - t0
     row.update(metrics.coefficient_errors(pc, ref.loc[name].to_dict()))
+    # supporting: same with no-slip imposed (AirfRANS metrics.py); not a primary metric
+    ns = metrics.coefficient_errors(forces.predicted_coefficients_noslip(sim, pred),
+                                    ref.loc[name].to_dict())
+    row.update({f"noslip_{k}": v for k, v in ns.items() if not k.endswith("_true")})
     return row
 
 

@@ -91,3 +91,17 @@ Files after Amendment 3 (evidence: reports/compile_check.md):
 | `scripts/run_timing.py` | `0a4719545025830a6c979ab7bee457814e206ec1963c4a694ca2d25e5797a3a3` |
 | `scripts/run_queue.py` | `486a8109bc8d0afdc2c5c5b1e8299f73821e68b01d77fa2f8cab6f0c94551f83` |
 | `reports/tuning.md` | `a1f53b2c40ffcd85c8d1ad306ef2c17c25dfbf6e6d9c6b416a8704caec378be2` |
+
+## Amendment 5 (2026-12-27): post-hoc drag split (supporting only)
+
+Primary metrics unchanged; re-evaluation of the 63 finished non-graph runs reproduced every original column exactly (evidence: reports/reevaluation.md).
+
+| file | sha256 |
+|---|---|
+| `configs/protocol.md` | `2c36ab9913223bcfe75506f1df9299d2743d2141d62d7632438e6bc2d624162d` |
+| `src/eval/metrics.py` | `a98598ee0102f3094d8ed94b86c258ab4ca2c869d4fda7b9c35851903dcbf027` |
+| `src/eval/forces.py` | `331d97ab3731bae677c222a04015f169b07da8156382997ea89593dc8bb28271` |
+| `src/eval/evaluate.py` | `737c631a833f6896b80eb1af8f8bf561a34c4259f81510e267ac8da5243d9743` |
+| `scripts/reevaluate.py` | `843de6236b3e958f2fdb12532e00ec78d839f064e17fa7db78f17b8fb4a25b6c` |
+| `scripts/analyze.py` | `bb7cdc4e7490f55460be0d7ac0ab562808e07969988479e7f1cde5e94d395709` |
+| `reports/reevaluation.md` | `5beabfc31bca3df20c0c564b8a927bf3e4f745dbf3921cb47b3b2c34a455fdf5` |

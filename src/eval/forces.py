@@ -43,6 +43,15 @@ def predicted_coefficients(sim, fields):
     return _pack(set_fields(sim, fields).force_coefficient(reference=False))
 
 
+def predicted_coefficients_noslip(sim, fields):
+    """Supporting variant (AirfRANS metrics.py convention): velocity and nu_t set to zero on
+    the airfoil surface (no-slip) before the forces are computed."""
+    f = np.array(fields, dtype=np.float64, copy=True)
+    f[sim.surface, 0:2] = 0.0
+    f[sim.surface, 3] = 0.0
+    return _pack(set_fields(sim, f).force_coefficient(reference=False))
+
+
 def load_reference(path=REFERENCE_CSV):
     if not os.path.exists(path):
         raise FileNotFoundError(f"{path} missing: run scripts/reference_coefficients.py")

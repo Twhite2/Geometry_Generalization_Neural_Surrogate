@@ -81,3 +81,13 @@ Files after Amendment 3 (evidence: reports/compile_check.md):
 | `src/models/surrogates.py` | `dbf679efce2076e780a33c8b5d9e7ce924ffe641c45b1a08282857d278cb544d` |
 | `src/runplan.py` | `36079b3bf315fb41b12b208725975657c29ee9260b1e15dccb8617fe58797ff0` |
 | `reports/compile_check.md` | `82015ea3ec49ffeae256bd9accbc92a9aca9750ea5227f4d056550fef8351a3a` |
+
+## Amendment 4 (2026-12-27): validation memory leak; RQ3 training cost
+
+| file | sha256 |
+|---|---|
+| `configs/protocol.md` | `ef283278bac93a2913ebe13bda5a51411449e955ba968409bcdddbff5cf22258` |
+| `src/train.py` | `03b3c951b02ad4498815890b6e3fcd989def7112ab1ddc173e2e9783aadbc6df` |
+| `scripts/run_timing.py` | `0a4719545025830a6c979ab7bee457814e206ec1963c4a694ca2d25e5797a3a3` |
+| `scripts/run_queue.py` | `486a8109bc8d0afdc2c5c5b1e8299f73821e68b01d77fa2f8cab6f0c94551f83` |
+| `reports/tuning.md` | `a1f53b2c40ffcd85c8d1ad306ef2c17c25dfbf6e6d9c6b416a8704caec378be2` |

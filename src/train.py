@@ -25,6 +25,7 @@ Usage:
   .venv/bin/python -m src.train --rep sdf --task unseen_shape --seed 0 --depth 4
 """
 import argparse
+import copy
 import json
 import os
 import random
@@ -75,7 +76,10 @@ def validate(model, batches, rep, dev):
     model.eval()
     tot, vol, sur = 0.0, torch.zeros(4), torch.zeros(4)
     for b in batches:
-        b = attach_graph(b.to(dev), rep)
+        # copy first: PyG's Data.to() moves the stored batch IN PLACE, which would leave every
+        # validation sample and its radius graph (~1.66M edges) on the GPU after the first
+        # validation (~4 GB for 80 samples; made the depth-6 graph model run out of memory)
+        b = attach_graph(copy.copy(b).to(dev), rep)
         loss, v, s = airfrans_loss(model(b), b.y, b.surf)
         tot += loss.item()
         vol += v.cpu()
@@ -264,10 +268,11 @@ def main(argv=None):
         hours_before, peak_before = state["train_hours"], state["peak_gpu_gb"]
         sessions = state["sessions"] + 1
         mlflow_run_id = state.get("mlflow_run_id")
+        # memory-saving mode is NOT carried over: each session starts in the fast mode and
+        # switches only if it runs out of memory again (same result either way)
         if state["config"].get("graph_checkpoint"):
-            config["graph_checkpoint"] = True
-            for blk in model.core.blocks:
-                blk.use_checkpoint = True
+            print("note: an earlier session used memory-saving mode; trying the fast mode "
+                  "again", flush=True)
         print(f"resuming {out} after epoch {start_epoch}/{args.epochs} "
               f"(session {sessions}, {hours_before:.2f} h so far)", flush=True)
     config["sessions"] = sessions

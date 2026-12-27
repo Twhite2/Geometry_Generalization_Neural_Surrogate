@@ -236,3 +236,30 @@ Findings from the validation run:
   (`runs_smoke/eager_tuning_before_compile/`) and re-run compiled, so every tuning trial and
   main run uses the same code. Training times (RQ3) are therefore all compiled-training
   times, including ~10–40 s of compilation per run.
+
+### Amendment 4: validation memory leak fixed; RQ3 training cost measured separately (2026-12-27)
+
+- **Date:** 2026-12-27, during the first graph-model main run (unseen-shape, seed 0, at
+  epoch 151 of 398 when the laptop shut down on a flat battery). All non-graph runs and all
+  tuning had finished.
+- **Bug:** PyTorch Geometric's `Data.to(device)` moves a batch in place, so `validate()` left
+  every validation sample and its radius graph on the GPU after the first validation (~4 GB
+  for 80 samples). From epoch 10 on, the graph models at depth 6 (3 tuning trials, the main
+  run above) and one depth-4 trial ran out of memory and switched to the memory-saving
+  recomputation mode for the rest of the run.
+- **Effect on results: none.** Validation losses, training data and training maths are
+  unchanged; the recomputation mode is an exact re-ordering (Section 4). The tuning choice
+  is unaffected. Affected: speed (~2× slower graph epochs) and the peak GPU memory recorded in
+  each run's config.json (it includes the leaked batches).
+- **Fix:** batches are copied before they are moved (`src/train.py`); a resumed run starts in
+  the fast mode again. Measured: no memory left after validation; depth-6 graph training
+  peaks at ~4.2 GB.
+- **RQ3 training cost:** the training times in each run's config.json are not comparable
+  between models (non-graph runs shared the GPU 3 ways; the leak; interruptions on battery).
+  Training cost for RQ3 is therefore measured in the timing stage, for every model under the
+  same conditions: alone on the idle GPU, compiled, fast mode, median training-step time
+  over 25 steps after 15 warm-up steps on unseen-shape training samples, peak GPU memory of a
+  training step, projected run time = step time × 720 × 398; plus peak GPU memory during
+  prediction (`scripts/run_timing.py`).
+- **Power cuts:** two cuts ended runs on a flat battery (24 and 27 Dec). The queue now pauses
+  on battery and resumes when mains returns, and starts at login; this changes no result.

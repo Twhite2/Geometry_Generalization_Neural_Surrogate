@@ -4,6 +4,10 @@
     graph model (alone), then the timing benchmark (alone, GPU idle);
   - tuning winners are picked automatically by the protocol rule (lowest validation loss);
   - the laptop is kept from sleeping while the queue runs;
+  - on battery (mains power cut) the running jobs are stopped after 30 s, losing at most the
+    current epoch, so the idle laptop lasts hours instead of minutes; they resume by
+    themselves when mains power returns (no restart needed);
+  - only one queue can run at a time (lock file runs/queue.lock);
   - a crashed job is restarted after a minute and resumes from its last finished epoch
     (up to 5 times); finished jobs are skipped, so the queue can be stopped and started again
     at any time and continues where it was.
@@ -15,6 +19,8 @@ Stop:             kill <pid shown by progress.py>   (running jobs keep their las
 """
 import argparse
 import datetime as dt
+import fcntl
+import glob
 import json
 import os
 import signal
@@ -27,6 +33,29 @@ from src import runplan as rp  # noqa: E402
 
 POLL_S = 5
 RETRY_WAIT_S = 60
+BATTERY_GRACE_S = 30     # brief flickers don't stop anything
+AC_RETURN_S = 60         # mains must be back this long before jobs restart
+
+
+def on_mains():
+    """True if a mains adapter reports online (True as well if the machine has none)."""
+    fake = os.environ.get("THESIS_FAKE_MAINS_FILE")   # tests only: file holding 1 or 0
+    if fake:
+        with open(fake) as f:
+            return f.read().strip() == "1"
+    found = False
+    for d in glob.glob("/sys/class/power_supply/*"):
+        try:
+            with open(os.path.join(d, "type")) as f:
+                if f.read().strip() != "Mains":
+                    continue
+            found = True
+            with open(os.path.join(d, "online")) as f:
+                if f.read().strip() == "1":
+                    return True
+        except OSError:
+            continue
+    return not found
 
 
 def now():
@@ -47,6 +76,8 @@ class Queue:
         self.state_path = os.path.join(cfg.root, "queue_state.json")
         self.started = time.time()
         self.stopping = False
+        self.paused = False
+        self.mains_change = None   # time the mains state last differed from paused/running
 
     # ---------------------------------------------------------------- state for progress.py
     def write_state(self):
@@ -54,7 +85,8 @@ class Queue:
                   smoke=self.cfg.smoke, root=self.cfg.root,
                   running={jid: dict(start=t0, log=lf)
                            for jid, (_, _, t0, lf) in self.running.items()},
-                  retries=self.retries, failed=self.failed, finished=False)
+                  retries=self.retries, failed=self.failed, finished=False,
+                  paused_on_battery=self.paused)
         if os.path.exists(self.state_path):
             try:
                 with open(self.state_path) as f:
@@ -123,6 +155,11 @@ class Queue:
             f"{len(todo)} to run, {rp.SLOTS[key]} at a time")
         pending = list(todo)
         while (pending or self.running or self.waiting) and not self.stopping:
+            self.check_power(pending, todo)
+            if self.paused:
+                self.write_state()
+                time.sleep(POLL_S)
+                continue
             self.poll()
             for jid, t in list(self.waiting.items()):
                 if time.time() >= t and len(self.running) < rp.SLOTS[key]:
@@ -135,11 +172,30 @@ class Queue:
         failed_here = [j.id for j in todo if j.id in self.failed]
         return not failed_here
 
-    def stop(self, *_):
-        if self.stopping:
+    def check_power(self, pending, todo):
+        """Pause on battery after BATTERY_GRACE_S; resume AC_RETURN_S after mains returns."""
+        mains = on_mains()
+        wrong = (not mains) if not self.paused else mains   # state differs from what we do
+        if not wrong:
+            self.mains_change = None
             return
-        self.stopping = True
-        log("stopping: ending running jobs (each keeps its last finished epoch)")
+        if self.mains_change is None:
+            self.mains_change = time.time()
+        waited = time.time() - self.mains_change
+        if not self.paused and waited >= BATTERY_GRACE_S:
+            log(f"on battery for {BATTERY_GRACE_S}s: pausing {len(self.running)} job(s); "
+                "they resume when mains power returns")
+            requeue = self.end_running() + list(self.waiting)   # crashed-and-waiting too
+            self.waiting.clear()
+            pending[:0] = [j for jid in requeue for j in todo if j.id == jid and j not in pending]
+            self.paused, self.mains_change = True, None
+        elif self.paused and waited >= AC_RETURN_S:
+            log("mains power back: resuming")
+            self.paused, self.mains_change = False, None
+
+    def end_running(self):
+        """Stop running jobs (each keeps its last finished epoch); returns their ids."""
+        ids = list(self.running)
         for p, _, _, _ in self.running.values():
             try:
                 os.killpg(p.pid, signal.SIGTERM)
@@ -151,6 +207,25 @@ class Queue:
             except subprocess.TimeoutExpired:
                 os.killpg(p.pid, signal.SIGKILL)
         self.running.clear()
+        return ids
+
+    def wait_for_mains(self):
+        if on_mains():
+            return
+        log("waiting for mains power before the timing benchmark")
+        self.paused = True
+        self.write_state()
+        while not on_mains() and not self.stopping:
+            time.sleep(POLL_S)
+        time.sleep(AC_RETURN_S)
+        self.paused = False
+
+    def stop(self, *_):
+        if self.stopping:
+            return
+        self.stopping = True
+        log("stopping: ending running jobs (each keeps its last finished epoch)")
+        self.end_running()
         self.waiting.clear()
         self.write_state()
         self.mark("stopped", time.time())
@@ -170,6 +245,7 @@ class Queue:
                 if os.path.exists(self.cfg.timing_out):
                     log("timing: already done")
                     continue
+                self.wait_for_mains()   # GPU power is limited on battery
                 log("timing benchmark (GPU idle) ...")
                 cmd = [sys.executable, "scripts/run_timing.py", "--runs", self.cfg.main_out,
                        "--out", self.cfg.timing_out]
@@ -224,6 +300,13 @@ def main():
         os.execvpe("systemd-inhibit", cmd, env)
 
     os.makedirs(args.root, exist_ok=True)
+    lock = open(os.path.join(args.root, "queue.lock"), "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        print(f"[{now()}] another queue is already running for {args.root}; not starting a "
+              "second one", flush=True)
+        sys.exit(0)
     cfg = rp.Config(root=args.root, smoke=args.smoke)
     Queue(cfg, args).run()
 

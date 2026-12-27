@@ -88,7 +88,9 @@ def report(root, smoke):
     remaining = total_all - done_all
     frac_all = done_all / total_all if total_all else 1.0
     started = state.get("started")
-    status = ("RUNNING" if up else
+    status = ("PAUSED: on battery, resumes by itself when mains power returns"
+              if up and state.get("paused_on_battery") else
+              "RUNNING" if up else
               "FINISHED" if state.get("finished") is not None and state.get("stage") == "finished"
               else "NOT RUNNING" + (" (stopped)" if state.get("stopped") else ""))
     lines.append(f"Experiment: {status}" + (f"   queue pid {pid}" if up else "") +

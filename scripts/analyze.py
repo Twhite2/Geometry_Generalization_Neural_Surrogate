@@ -147,6 +147,18 @@ def main():
         tab.index.name = METRIC_LABEL[m]
         md += [md_table(tab), ""]
         tab.to_csv(os.path.join(OUT_DIR, f"all_splits_{m}.csv"))
+    md += ["Supporting: **median** over test simulations (then mean ± sd over seeds). Where "
+           "mean and median rank two models differently, a few simulations with very large "
+           "errors drive the mean; the paired tests below follow the typical simulation.", ""]
+    for m in PRIMARY:
+        rows = {}
+        for r in MAIN:
+            rows[LABEL[r]] = {task: pm([df[m].median() for df in data[(task, r)][0]])
+                              for task in TASKS}
+        tab = pd.DataFrame(rows).T
+        tab.index.name = METRIC_LABEL[m] + " (median)"
+        md += [md_table(tab), ""]
+        tab.to_csv(os.path.join(OUT_DIR, f"all_splits_{m}_median.csv"))
 
     # generalization gap
     md += ["## Generalization gap (unseen-shape / full-data test error)", "",
@@ -164,6 +176,34 @@ def main():
     gap.index.name = "model"
     md += [md_table(gap), ""]
     gap.to_csv(os.path.join(OUT_DIR, "generalization_gap.csv"))
+    md += ["Supporting: absolute increase (unseen-shape − full-data error), per seed, then mean "
+           "± sd. A ratio can be large only because the full-data error is small.", ""]
+    rows = {}
+    for r in MAIN:
+        su, sf = data[("unseen_shape", r)][1], data[("full", r)][1]
+        if not su or not sf:
+            continue
+        rows[LABEL[r]] = {METRIC_LABEL[m]: pm([a[f"mean_{m}"] - b[f"mean_{m}"]
+                                               for a, b in zip(su, sf)])
+                          for m in PRIMARY}
+    inc = pd.DataFrame(rows).T
+    inc.index.name = "model"
+    md += [md_table(inc), ""]
+    inc.to_csv(os.path.join(OUT_DIR, "generalization_gap_absolute.csv"))
+    md += ["Per seed, field MSE (vol.): unseen-shape / full-data (ratio).", ""]
+    rows = {}
+    for r in MAIN + [a for a in ABL if a not in MAIN]:
+        su, sf = data[("unseen_shape", r)][1], data[("full", r)][1]
+        if not su or not sf:
+            continue
+        rows[LABEL.get(r, ABL.get(r, r))] = {
+            f"seed {i}": f"{fmt(a['mean_mse_vol_all'])} / {fmt(b['mean_mse_vol_all'])} "
+                         f"({a['mean_mse_vol_all'] / b['mean_mse_vol_all']:.2f})"
+            for i, (a, b) in enumerate(zip(su, sf))}
+    seeds = pd.DataFrame(rows).T
+    seeds.index.name = "model"
+    md += [md_table(seeds), ""]
+    seeds.to_csv(os.path.join(OUT_DIR, "per_seed_field_mse.csv"))
 
     # per family (unseen shape)
     md += ["## Unseen-shape test set by NACA family", ""]
@@ -249,9 +289,12 @@ def main():
            "above are unchanged._ Relative errors of total drag, its pressure part and its "
            "viscous (skin-friction) part; mean predicted vs true friction drag; total drag "
            "error with no-slip imposed on the surface (AirfRANS `metrics.py` convention).", ""]
-    sup_cols = ["cd_rel_err", "cd_p_rel_err", "cd_v_rel_err", "cd_v_pred", "cd_v_true",
-                "noslip_cd_rel_err", "cl_p_abs_err", "cl_v_abs_err"]
+    sup_cols = ["cd_rel_err", "cd_p_rel_err", "cd_p_rel_err_median", "cd_p_abs_err",
+                "cd_v_rel_err", "cd_v_pred", "cd_v_true", "noslip_cd_rel_err", "cl_p_abs_err",
+                "cl_v_abs_err"]
     sup_label = {"cd_rel_err": "CD rel.", "cd_p_rel_err": "CD pressure rel.",
+                 "cd_p_rel_err_median": "CD pressure rel. (median)",
+                 "cd_p_abs_err": "CD pressure abs.",
                  "cd_v_rel_err": "CD friction rel.", "cd_v_pred": "CD friction pred.",
                  "cd_v_true": "CD friction true", "noslip_cd_rel_err": "CD rel., no-slip",
                  "cl_p_abs_err": "CL pressure abs.", "cl_v_abs_err": "CL friction abs."}
@@ -265,18 +308,27 @@ def main():
                 continue
             row = {"model": LABEL.get(r, ABL.get(r, r))}
             for c in sup_cols:
-                row[sup_label[c]] = pm([df[c].mean() for df in sims])
+                if c.endswith("_median"):
+                    row[sup_label[c]] = pm([df[c[:-7]].median() for df in sims])
+                else:
+                    row[sup_label[c]] = pm([df[c].mean() for df in sims])
             rows.append(row)
         if not rows:
             md += [f"### {task}", "", "_Not yet re-evaluated (scripts/reevaluate.py)._", ""]
             continue
         tab = pd.DataFrame(rows).set_index("model")
-        md += [f"### {task}", "", md_table(tab), ""]
+        cdp = data[(task, models[0])][0][0]["cd_p_true"]
+        md += [f"### {task}", "", md_table(tab), "",
+               f"True pressure drag on this test set: median {cdp.median():.4f}, smallest "
+               f"|CD_p| {cdp.abs().min():.2e}; {int((cdp.abs() < 0.002).sum())} of {len(cdp)} "
+               "simulations have |CD_p| < 0.002, where a relative error is inflated by the "
+               "small denominator. Read the pressure part through its absolute and median "
+               "errors.", ""]
         tab.to_csv(os.path.join(OUT_DIR, f"supporting_drag_split_{task}.csv"))
         done = [r for r in MAIN if complete[(task, r)] and "cd_p_rel_err" in data[(task, r)][0][0]]
         if len(done) >= 2:
             avg = stats.seed_average({r: data[(task, r)][0] for r in done})
-            cmp = stats.compare_models(avg, ["cd_p_rel_err", "cd_v_rel_err"])
+            cmp = stats.compare_models(avg, ["cd_p_abs_err", "cd_p_rel_err", "cd_v_rel_err"])
             cmp.insert(0, "task", task)
             sup_cmp.append(cmp)
             md += [f"Exploratory comparisons ({task}; own Holm family per metric):", "",

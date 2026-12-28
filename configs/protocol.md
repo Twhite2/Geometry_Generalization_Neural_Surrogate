@@ -295,3 +295,20 @@ Findings from the validation run:
 - **Threat to validity (to be stated in the thesis):** total-drag error mainly measures how
   the near-wall velocity gradient is predicted, which none of these 32k-node surrogates
   resolve; drag rankings must be read together with the pressure/friction split.
+- **Additions (2026-12-28, still post hoc and supporting only), after a review of the
+  preliminary results:**
+  - *Near-wall check* (`scripts/near_wall_check.py` → `reports/near_wall_check.md`, `.png`):
+    seed-0 unseen-shape models, 4 test airfoils spread over angle of attack, velocity against
+    distance from the wall and integrated wall shear (predicted ÷ true). Models with surface
+    normals put ≈ 0 velocity on the wall but 40–70% of the inlet speed at the first nodes
+    (true ≈ 4%), so wall shear is 6–50× too large; models without normals predict a flat,
+    non-zero velocity across the first 10⁻⁴ m, so wall shear is 0.1–27% of the true value.
+    This confirms the mechanism stated above.
+  - *Drag convention:* the primary drag metric is the AirfRANS **library** routine applied to
+    the predicted fields, without no-slip (Section 6), as frozen. The no-slip variant (AirfRANS
+    training-repository convention) stays supporting. The thesis wording of Section 3.4.1 is
+    to be made specific accordingly.
+  - *Further supporting numbers in `reports/results.md`:* absolute and median pressure-drag
+    error and an exploratory test on the absolute error (true |CD_p| is below 0.002 for 31 of
+    the 200 unseen-shape test airfoils, which inflates its relative error); medians of the
+    primary metrics per split; the generalization gap as an absolute increase and per seed.

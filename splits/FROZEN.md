@@ -98,10 +98,13 @@ Primary metrics unchanged; re-evaluation of the 63 finished non-graph runs repro
 
 | file | sha256 |
 |---|---|
-| `configs/protocol.md` | `2c36ab9913223bcfe75506f1df9299d2743d2141d62d7632438e6bc2d624162d` |
+| `configs/protocol.md` | `c07c06cb5efaa41971641b593868fc5a68f8e78594d3c82497f1aad9e45e44d2` |
 | `src/eval/metrics.py` | `a98598ee0102f3094d8ed94b86c258ab4ca2c869d4fda7b9c35851903dcbf027` |
 | `src/eval/forces.py` | `331d97ab3731bae677c222a04015f169b07da8156382997ea89593dc8bb28271` |
 | `src/eval/evaluate.py` | `737c631a833f6896b80eb1af8f8bf561a34c4259f81510e267ac8da5243d9743` |
 | `scripts/reevaluate.py` | `843de6236b3e958f2fdb12532e00ec78d839f064e17fa7db78f17b8fb4a25b6c` |
-| `scripts/analyze.py` | `bb7cdc4e7490f55460be0d7ac0ab562808e07969988479e7f1cde5e94d395709` |
+| `scripts/analyze.py` | `8634f1f3ea56086900ed7c80abf20775cbebb248485e39d270ca43df0222db8e` |
 | `reports/reevaluation.md` | `5beabfc31bca3df20c0c564b8a927bf3e4f745dbf3921cb47b3b2c34a455fdf5` |
+| `scripts/near_wall_check.py` | `f67d43d5a29a203d3be1f526823a67e0c61d34735cfc344d8b6d715731ca00f5` |
+| `reports/near_wall_check.md` | `4c9533c03a7d4793749baad14766dd61fa0bc10fd3512cfe59b9ef4394a36f64` |
+| `reports/near_wall_check.png` | `377f614f3d43dbb3a6834f4524e85963cf4e5ee7896b338ab4ab02a040440fc9` |

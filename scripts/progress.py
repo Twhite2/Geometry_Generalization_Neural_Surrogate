@@ -14,7 +14,9 @@ import os
 import sys
 import time
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+CODE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+os.chdir(CODE_DIR)  # paths in runplan are relative to code/, so it works from any folder
+sys.path.insert(0, CODE_DIR)
 from src import runplan as rp  # noqa: E402
 
 WIDTH = 40

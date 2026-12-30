@@ -20,6 +20,7 @@ import sys
 
 import numpy as np
 import pandas as pd
+from scipy import stats as sp_stats
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from src.eval import stats  # noqa: E402
@@ -79,20 +80,57 @@ def md_table(df, index=True):
     return "\n".join(lines)
 
 
+def hodges_lehmann(d, conf=0.95):
+    """Hodges-Lehmann estimate (median of Walsh averages) with the distribution-free CI that
+    inverts the Wilcoxon signed-rank test (normal approximation), so the interval and the test
+    agree: an unadjusted p < 0.05 goes with a 95% interval that excludes zero."""
+    d = np.asarray(d, dtype=float)
+    d = d[np.isfinite(d)]
+    n = len(d)
+    i, j = np.triu_indices(n)
+    w = np.sort((d[i] + d[j]) / 2)
+    z = sp_stats.norm.ppf(0.5 + conf / 2)
+    c = int(np.floor(n * (n + 1) / 4 - z * np.sqrt(n * (n + 1) * (2 * n + 1) / 24)))
+    c = max(c, 0)
+    return float(np.median(w)), float(w[c]), float(w[len(w) - 1 - c])
+
+
+def compare(avg, metric_names):
+    """stats.compare_models plus the Hodges-Lehmann estimate and its CI (supporting)."""
+    cmp = stats.compare_models(avg, metric_names)
+    names = avg[list(avg)[0]].index
+    hl = [hodges_lehmann(avg[r.model_a].loc[names, r.metric].to_numpy()
+                         - avg[r.model_b].loc[names, r.metric].to_numpy())
+          for r in cmp.itertuples()]
+    cmp["hl"], cmp["hl_ci_low"], cmp["hl_ci_high"] = map(list, zip(*hl))
+    return cmp
+
+
 def comparisons_md(cmp):
     if cmp is None or cmp.empty:
         return "_No comparisons (fewer than two complete models)._"
     rows = []
     for _, r in cmp.iterrows():
         sig = "**yes**" if r.significant else "no"
+        if r.significant and r.median_diff_ci_low <= 0 <= r.median_diff_ci_high:
+            sig += " †"
         rows.append(dict(metric=METRIC_LABEL.get(r.metric, r.metric),
                          comparison=f"{r.model_a} − {r.model_b}",
                          **{"median diff [95% CI]": f"{fmt(r.median_diff)} "
                             f"[{fmt(r.median_diff_ci_low)}, {fmt(r.median_diff_ci_high)}]",
+                            "Hodges–Lehmann [95% CI]": f"{fmt(r.hl)} "
+                            f"[{fmt(r.hl_ci_low)}, {fmt(r.hl_ci_high)}]",
                             "rank-biserial [95% CI]": f"{r.rank_biserial:.2f} "
                             f"[{r.rank_biserial_ci_low:.2f}, {r.rank_biserial_ci_high:.2f}]",
                             "p (Holm)": f"{r.p_holm:.2g}", "significant": sig}))
-    return md_table(pd.DataFrame(rows), index=False)
+    out = md_table(pd.DataFrame(rows), index=False)
+    if any(r.significant and r.median_diff_ci_low <= 0 <= r.median_diff_ci_high
+           for r in cmp.itertuples()):
+        out += ("\n\n† Significant, but the bootstrap interval of the median paired difference "
+                "includes zero: the test and that interval measure different things. The "
+                "Hodges–Lehmann estimate and its interval belong to the Wilcoxon test; read "
+                "these differences as small.")
+    return out
 
 
 def main():
@@ -102,11 +140,26 @@ def main():
     pending = sorted({f"{r} ({t}: {len(data[(t, r)][0])}/{len(SEEDS)} seeds)"
                       for (t, r) in data if not complete[(t, r)]
                       and (r in MAIN or t in ABLATION_TASKS)})
+    def mark(r, *tasks):
+        """Label suffix for a model that has not finished all seeds on these splits."""
+        if all(complete[(t, r)] for t in tasks):
+            return ""
+        k = min(len(data[(t, r)][0]) for t in tasks)
+        return f" — preliminary ({k}/{len(SEEDS)} seeds)"
+
+    def cell(vals, task, r, digits=4):
+        v = pm(vals, digits)
+        if v != "–" and not complete[(task, r)]:
+            v += f" (prelim., {len(data[(task, r)][0])}/{len(SEEDS)} seeds)"
+        return v
+
     md = ["# Results", ""]
     if pending:
         md += ["> **Preliminary.** Not finished yet: " + "; ".join(pending)
                + ". These models are left out of the tables' statistics until all 3 seeds "
-               "are done. Re-run `scripts/analyze.py` when the experiment has finished.", ""]
+               "are done; their rows are marked *preliminary* wherever they appear (a standard "
+               "deviation over 2 seeds means little). Re-run `scripts/analyze.py` when the "
+               "experiment has finished.", ""]
     md += ["Test sets as frozen in `splits/splits.json`. Each cell: mean over test simulations, "
            "then mean ± standard deviation over the 3 training seeds. Primary metrics "
            "(protocol Section 5): field MSE = normalised volume MSE averaged over u_x, u_y, p, "
@@ -122,7 +175,7 @@ def main():
             sims, summ = data[(task, r)]
             if not sims:
                 continue
-            row = {"model": labels.get(r, r), "seeds": len(sims)}
+            row = {"model": labels.get(r, r) + mark(r, task), "seeds": len(sims)}
             for m in PRIMARY + SECONDARY_FORCES:
                 row[METRIC_LABEL[m]] = pm([s[f"mean_{m}"] for s in summ])
             for c in ("cd", "cl"):
@@ -132,7 +185,8 @@ def main():
         return pd.DataFrame(rows).set_index("model") if rows else None
 
     t = headline("unseen_shape", MAIN, LABEL)
-    md += ["## RQ1: unseen-shape test set (200 airfoils farthest from the median shape)", "",
+    md += ["## RQ1: unseen-shape test set (200 airfoils farthest from their NACA family's median "
+           "shape, stratified by family: 98 four-digit, 102 five-digit; protocol Section 1)", "",
            md_table(t) if t is not None else "_none finished_", ""]
     t.to_csv(os.path.join(OUT_DIR, "rq1_unseen_shape.csv"))
 
@@ -141,7 +195,7 @@ def main():
     for m in PRIMARY:
         rows = {}
         for r in MAIN:
-            rows[LABEL[r]] = {task: pm([s[f"mean_{m}"] for s in data[(task, r)][1]])
+            rows[LABEL[r]] = {task: cell([s[f"mean_{m}"] for s in data[(task, r)][1]], task, r)
                               for task in TASKS}
         tab = pd.DataFrame(rows).T
         tab.index.name = METRIC_LABEL[m]
@@ -153,7 +207,7 @@ def main():
     for m in PRIMARY:
         rows = {}
         for r in MAIN:
-            rows[LABEL[r]] = {task: pm([df[m].median() for df in data[(task, r)][0]])
+            rows[LABEL[r]] = {task: cell([df[m].median() for df in data[(task, r)][0]], task, r)
                               for task in TASKS}
         tab = pd.DataFrame(rows).T
         tab.index.name = METRIC_LABEL[m] + " (median)"
@@ -169,7 +223,8 @@ def main():
         su, sf = data[("unseen_shape", r)][1], data[("full", r)][1]
         if not su or not sf:
             continue
-        rows[LABEL[r]] = {METRIC_LABEL[m]: pm([a[f"mean_{m}"] / b[f"mean_{m}"]
+        rows[LABEL[r] + mark(r, "unseen_shape", "full")] = {
+                          METRIC_LABEL[m]: pm([a[f"mean_{m}"] / b[f"mean_{m}"]
                                                for a, b in zip(su, sf)], 2)
                           for m in PRIMARY + SECONDARY_FORCES}
     gap = pd.DataFrame(rows).T
@@ -183,7 +238,8 @@ def main():
         su, sf = data[("unseen_shape", r)][1], data[("full", r)][1]
         if not su or not sf:
             continue
-        rows[LABEL[r]] = {METRIC_LABEL[m]: pm([a[f"mean_{m}"] - b[f"mean_{m}"]
+        rows[LABEL[r] + mark(r, "unseen_shape", "full")] = {
+                          METRIC_LABEL[m]: pm([a[f"mean_{m}"] - b[f"mean_{m}"]
                                                for a, b in zip(su, sf)])
                           for m in PRIMARY}
     inc = pd.DataFrame(rows).T
@@ -196,7 +252,7 @@ def main():
         su, sf = data[("unseen_shape", r)][1], data[("full", r)][1]
         if not su or not sf:
             continue
-        rows[LABEL.get(r, ABL.get(r, r))] = {
+        rows[LABEL.get(r, ABL.get(r, r)) + mark(r, "unseen_shape", "full")] = {
             f"seed {i}": f"{fmt(a['mean_mse_vol_all'])} / {fmt(b['mean_mse_vol_all'])} "
                          f"({a['mean_mse_vol_all'] / b['mean_mse_vol_all']:.2f})"
             for i, (a, b) in enumerate(zip(su, sf))}
@@ -213,7 +269,7 @@ def main():
         for fam, tag in (("4-digit", "4digit"), ("5-digit", "5digit")):
             if not summ:
                 continue
-            row = {"model": LABEL[r], "family": fam}
+            row = {"model": LABEL[r] + mark(r, "unseen_shape"), "family": fam}
             for m in PRIMARY:
                 row[METRIC_LABEL[m]] = pm([s.get(f"mean_{m}_{tag}", np.nan) for s in summ])
             rows.append(row)
@@ -229,7 +285,7 @@ def main():
         if len(models) < 2:
             continue
         avg = stats.seed_average({r: data[(task, r)][0] for r in models})
-        cmp = stats.compare_models(avg, PRIMARY)
+        cmp = compare(avg, PRIMARY)
         cmp.insert(0, "task", task)
         all_cmp.append(cmp)
         miss = [r for r in MAIN if r not in models]
@@ -257,7 +313,7 @@ def main():
                                       mean=np.mean([df[f"mse_{reg}_{f}"].mean() for df in sims]),
                                       sd=np.std([df[f"mse_{reg}_{f}"].mean() for df in sims],
                                                 ddof=1) if len(sims) > 1 else np.nan))
-        rows[LABEL[r]] = row
+        rows[LABEL[r] + mark(r, "unseen_shape")] = row
     reg = pd.DataFrame(rows).T
     reg.index.name = "model"
     md += [md_table(reg), ""]
@@ -275,7 +331,7 @@ def main():
         models = [r for r in ABL if complete[(task, r)]]
         if len(models) >= 2:
             avg = stats.seed_average({r: data[(task, r)][0] for r in models})
-            cmp = stats.compare_models(avg, PRIMARY)
+            cmp = compare(avg, PRIMARY)
             cmp.insert(0, "task", task)
             abl_cmp.append(cmp)
             md += [f"Pairwise comparisons, {task}:", "", comparisons_md(cmp), ""]
@@ -306,7 +362,7 @@ def main():
             sims, _ = data[(task, r)]
             if not sims or "cd_p_rel_err" not in sims[0]:
                 continue
-            row = {"model": LABEL.get(r, ABL.get(r, r))}
+            row = {"model": LABEL.get(r, ABL.get(r, r)) + mark(r, task)}
             for c in sup_cols:
                 if c.endswith("_median"):
                     row[sup_label[c]] = pm([df[c[:-7]].median() for df in sims])
@@ -328,7 +384,7 @@ def main():
         done = [r for r in MAIN if complete[(task, r)] and "cd_p_rel_err" in data[(task, r)][0][0]]
         if len(done) >= 2:
             avg = stats.seed_average({r: data[(task, r)][0] for r in done})
-            cmp = stats.compare_models(avg, ["cd_p_abs_err", "cd_p_rel_err", "cd_v_rel_err"])
+            cmp = compare(avg, ["cd_p_abs_err", "cd_p_rel_err", "cd_v_rel_err"])
             cmp.insert(0, "task", task)
             sup_cmp.append(cmp)
             md += [f"Exploratory comparisons ({task}; own Holm family per metric):", "",

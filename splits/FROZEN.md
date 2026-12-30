@@ -108,3 +108,10 @@ Primary metrics unchanged; re-evaluation of the 63 finished non-graph runs repro
 | `scripts/near_wall_check.py` | `f67d43d5a29a203d3be1f526823a67e0c61d34735cfc344d8b6d715731ca00f5` |
 | `reports/near_wall_check.md` | `4c9533c03a7d4793749baad14766dd61fa0bc10fd3512cfe59b9ef4394a36f64` |
 | `reports/near_wall_check.png` | `377f614f3d43dbb3a6834f4524e85963cf4e5ee7896b338ab4ab02a040440fc9` |
+
+## Amendment 6 (2026-12-30): reporting additions (presentation only)
+
+| file | sha256 |
+|---|---|
+| `configs/protocol.md` | `83b13061e34bdcebfc39668fd126a1c12d122d97152b060adfea06d7e283605e` |
+| `scripts/analyze.py` | `818b57afe8d84056f6330c3415932e48c3cd597e05904c4e5677414f441ce1cf` |

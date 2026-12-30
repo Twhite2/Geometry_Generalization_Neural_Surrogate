@@ -312,3 +312,18 @@ Findings from the validation run:
     error and an exploratory test on the absolute error (true |CD_p| is below 0.002 for 31 of
     the 200 unseen-shape test airfoils, which inflates its relative error); medians of the
     primary metrics per split; the generalization gap as an absolute increase and per seed.
+
+### Amendment 6: reporting additions (2026-12-30, after preliminary results)
+
+- **Status:** presentation only; no metric, test, Holm family or model changes.
+- **Hodges–Lehmann estimate:** each pairwise comparison now also reports the Hodges–Lehmann
+  estimate (median of Walsh averages) with the 95% interval that inverts the Wilcoxon
+  signed-rank test (normal approximation; agrees with the unadjusted test). The
+  pre-registered median paired difference with its bootstrap interval stays. Where a
+  comparison is significant but the bootstrap interval of the median difference includes
+  zero (3 of the non-graph comparisons, 2 involving the graph model), the table marks it
+  with † and the difference is to be read as small.
+- **Preliminary labels:** a model with fewer than 3 finished seeds on a split is marked
+  *preliminary* in every table where it appears; it stays out of the tests until complete.
+- **Test-set wording:** the RQ1 heading now states the frozen definition (farthest from the
+  family median, stratified by NACA family, Section 1).

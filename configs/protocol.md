@@ -327,3 +327,7 @@ Findings from the validation run:
   *preliminary* in every table where it appears; it stays out of the tests until complete.
 - **Test-set wording:** the RQ1 heading now states the frozen definition (farthest from the
   family median, stratified by NACA family, Section 1).
+- **Per-seed table, all splits (2027-01-01):** field MSE mean / median per seed for every model
+  and split, so that seed spread can be traced to a few test simulations (for example the
+  radius graph on the Reynolds split, seed 1; the point cloud on the angle-of-attack split,
+  seed 2).

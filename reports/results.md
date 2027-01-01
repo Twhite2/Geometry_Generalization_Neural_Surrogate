@@ -89,6 +89,31 @@ Per seed, field MSE (vol.): unseen-shape / full-data (ratio).
 | c: + distance | 0.0666 / 0.0465 (1.43) | 0.0570 / 0.0300 (1.90) | 0.0642 / 0.0314 (2.04) |
 | d: + normals + distance | 0.0602 / 0.0126 (4.79) | 0.0613 / 0.0167 (3.66) | 0.0577 / 0.0174 (3.32) |
 
+Per seed, field MSE (vol.) on every split: mean / median over test simulations. A seed whose mean departs from the others while its median does not is driven by a few test simulations.
+
+| split | model | seed 0 | seed 1 | seed 2 |
+|---|---|---|---|---|
+| unseen_shape | No geometry (baseline) | 0.4002 / 0.2141 | 0.3974 / 0.2106 | 0.4055 / 0.2085 |
+| unseen_shape | Distance field (SDF) | 0.2425 / 0.0769 | 0.2426 / 0.0773 | 0.2454 / 0.0784 |
+| unseen_shape | Point cloud | 0.1649 / 0.0362 | 0.0957 / 0.0340 | 0.0907 / 0.0379 |
+| unseen_shape | Radius graph | 0.1400 / 0.0692 | 0.1383 / 0.0665 | 0.1394 / 0.0682 |
+| full | No geometry (baseline) | 0.3408 / 0.2362 | 0.3223 / 0.2182 | 0.3153 / 0.2116 |
+| full | Distance field (SDF) | 0.1504 / 0.0625 | 0.1505 / 0.0589 | 0.1481 / 0.0623 |
+| full | Point cloud | 0.0376 / 0.0273 | 0.0466 / 0.0360 | 0.0351 / 0.0251 |
+| full | Radius graph | 0.0683 / 0.0432 | 0.0698 / 0.0436 | 0.0682 / 0.0424 |
+| aoa | No geometry (baseline) | 1.5779 / 0.4548 | 1.1798 / 0.4108 | 1.4936 / 0.4081 |
+| aoa | Distance field (SDF) | 0.8791 / 0.2110 | 1.1767 / 0.2623 | 1.4444 / 0.2846 |
+| aoa | Point cloud | 0.1824 / 0.0483 | 0.1531 / 0.0479 | 0.4589 / 0.0483 |
+| aoa | Radius graph | 0.3384 / 0.1094 | 0.3355 / 0.1082 | 0.3775 / 0.1052 |
+| reynolds | No geometry (baseline) | 0.4959 / 0.2785 | 0.4961 / 0.2956 | 0.5347 / 0.3147 |
+| reynolds | Distance field (SDF) | 0.5709 / 0.2499 | 0.5292 / 0.1865 | 0.4663 / 0.1897 |
+| reynolds | Point cloud | 0.0845 / 0.0524 | 0.0960 / 0.0647 | 0.0910 / 0.0467 |
+| reynolds | Radius graph | 0.2241 / 0.0883 | 0.4126 / 0.1170 | 0.1559 / 0.0792 |
+| scarce | No geometry (baseline) | 0.5014 / 0.2860 | 0.5162 / 0.3040 | 0.4680 / 0.2809 |
+| scarce | Distance field (SDF) | 0.4645 / 0.2738 | 0.5069 / 0.3315 | 0.5378 / 0.3190 |
+| scarce | Point cloud | 0.1300 / 0.0662 | 0.1341 / 0.0465 | 0.1239 / 0.0676 |
+| scarce | Radius graph | 0.1915 / 0.1145 | 0.1651 / 0.0896 | 0.1874 / 0.1023 |
+
 ## Unseen-shape test set by NACA family
 
 | model | family | Field MSE (vol.) | Drag rel. err. | Lift abs. err. |

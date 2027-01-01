@@ -260,6 +260,22 @@ def main():
     seeds.index.name = "model"
     md += [md_table(seeds), ""]
     seeds.to_csv(os.path.join(OUT_DIR, "per_seed_field_mse.csv"))
+    md += ["Per seed, field MSE (vol.) on every split: mean / median over test simulations. A "
+           "seed whose mean departs from the others while its median does not is driven by a "
+           "few test simulations.", ""]
+    rows = []
+    for task in TASKS:
+        for r in MAIN:
+            sims = data[(task, r)][0]
+            if not sims:
+                continue
+            row = {"split": task, "model": LABEL[r] + mark(r, task)}
+            for i, df in enumerate(sims):
+                row[f"seed {i}"] = f"{fmt(df['mse_vol_all'].mean())} / {fmt(df['mse_vol_all'].median())}"
+            rows.append(row)
+    ps = pd.DataFrame(rows)
+    md += [md_table(ps, index=False), ""]
+    ps.to_csv(os.path.join(OUT_DIR, "per_seed_field_mse_all_splits.csv"), index=False)
 
     # per family (unseen shape)
     md += ["## Unseen-shape test set by NACA family", ""]

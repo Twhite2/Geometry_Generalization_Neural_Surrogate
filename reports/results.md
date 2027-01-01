@@ -1,7 +1,5 @@
 # Results
 
-> **Preliminary.** Not finished yet: mesh_graph (aoa: 0/3 seeds); mesh_graph (reynolds: 0/3 seeds); mesh_graph (scarce: 0/3 seeds). These models are left out of the tables' statistics until all 3 seeds are done; their rows are marked *preliminary* wherever they appear (a standard deviation over 2 seeds means little). Re-run `scripts/analyze.py` when the experiment has finished.
-
 Test sets as frozen in `splits/splits.json`. Each cell: mean over test simulations, then mean ± standard deviation over the 3 training seeds. Primary metrics (protocol Section 5): field MSE = normalised volume MSE averaged over u_x, u_y, p, ν_t; drag relative error; lift absolute error. Statistics: per-simulation errors averaged over seeds, paired two-sided Wilcoxon signed-rank tests, Holm correction over all pairwise comparisons within one metric and split; difference = error(first) − error(second), negative = first model better.
 
 ## RQ1: unseen-shape test set (200 airfoils farthest from their NACA family's median shape, stratified by family: 98 four-digit, 102 five-digit; protocol Section 1)
@@ -20,21 +18,21 @@ Test sets as frozen in `splits/splits.json`. Each cell: mean over test simulatio
 | No geometry (baseline) | 0.4010 ± 0.0041 | 0.3261 ± 0.0132 | 1.4171 ± 0.2098 | 0.5089 ± 0.0224 | 0.4952 ± 0.0247 |
 | Distance field (SDF) | 0.2435 ± 0.0017 | 0.1497 ± 0.0014 | 1.1667 ± 0.2828 | 0.5221 ± 0.0527 | 0.5031 ± 0.0368 |
 | Point cloud | 0.1171 ± 0.0414 | 0.0398 ± 0.0060 | 0.2648 ± 0.1687 | 0.0905 ± 0.0058 | 0.1293 ± 0.0052 |
-| Radius graph | 0.1392 ± 8.74e-04 | 0.0688 ± 8.80e-04 | – | – | – |
+| Radius graph | 0.1392 ± 8.74e-04 | 0.0688 ± 8.80e-04 | 0.3505 ± 0.0235 | 0.2642 ± 0.1330 | 0.1813 ± 0.0142 |
 
 | Drag rel. err. | unseen_shape | full | aoa | reynolds | scarce |
 |---|---|---|---|---|---|
 | No geometry (baseline) | 1.9609 ± 0.0878 | 1.5548 ± 0.0770 | 1.6037 ± 0.2176 | 2.7398 ± 0.8313 | 2.1306 ± 0.2212 |
 | Distance field (SDF) | 1.7745 ± 0.0713 | 1.4155 ± 0.1985 | 2.1372 ± 0.0717 | 2.9423 ± 0.3620 | 2.3824 ± 0.1837 |
 | Point cloud | 21.3417 ± 0.2767 | 20.9765 ± 1.1811 | 17.2718 ± 0.3578 | 22.5782 ± 1.3667 | 24.6953 ± 1.3542 |
-| Radius graph | 1.1915 ± 0.0561 | 0.8381 ± 0.0372 | – | – | – |
+| Radius graph | 1.1915 ± 0.0561 | 0.8381 ± 0.0372 | 0.9859 ± 0.3574 | 2.0052 ± 0.5658 | 1.8654 ± 0.7252 |
 
 | Lift abs. err. | unseen_shape | full | aoa | reynolds | scarce |
 |---|---|---|---|---|---|
 | No geometry (baseline) | 0.1881 ± 0.0144 | 0.1127 ± 0.0013 | 0.2369 ± 0.0387 | 0.2738 ± 0.0571 | 0.1892 ± 0.0359 |
 | Distance field (SDF) | 0.1596 ± 0.0073 | 0.0997 ± 0.0060 | 0.2066 ± 0.0634 | 0.2488 ± 0.0153 | 0.2249 ± 0.0249 |
 | Point cloud | 0.0863 ± 0.0198 | 0.0451 ± 0.0145 | 0.0566 ± 0.0018 | 0.0869 ± 0.0093 | 0.0951 ± 0.0013 |
-| Radius graph | 0.1005 ± 0.0096 | 0.0589 ± 0.0029 | – | – | – |
+| Radius graph | 0.1005 ± 0.0096 | 0.0589 ± 0.0029 | 0.0786 ± 0.0167 | 0.1329 ± 0.0459 | 0.1189 ± 0.0311 |
 
 Supporting: **median** over test simulations (then mean ± sd over seeds). Where mean and median rank two models differently, a few simulations with very large errors drive the mean; the paired tests below follow the typical simulation.
 
@@ -43,21 +41,21 @@ Supporting: **median** over test simulations (then mean ± sd over seeds). Where
 | No geometry (baseline) | 0.2111 ± 0.0028 | 0.2220 ± 0.0127 | 0.4246 ± 0.0262 | 0.2962 ± 0.0181 | 0.2903 ± 0.0121 |
 | Distance field (SDF) | 0.0775 ± 8.02e-04 | 0.0613 ± 0.0020 | 0.2526 ± 0.0377 | 0.2087 ± 0.0357 | 0.3081 ± 0.0304 |
 | Point cloud | 0.0360 ± 0.0020 | 0.0295 ± 0.0058 | 0.0482 ± 2.58e-04 | 0.0546 ± 0.0092 | 0.0601 ± 0.0118 |
-| Radius graph | 0.0680 ± 0.0013 | 0.0431 ± 5.80e-04 | – | – | – |
+| Radius graph | 0.0680 ± 0.0013 | 0.0431 ± 5.80e-04 | 0.1076 ± 0.0022 | 0.0949 ± 0.0197 | 0.1021 ± 0.0124 |
 
 | Drag rel. err. (median) | unseen_shape | full | aoa | reynolds | scarce |
 |---|---|---|---|---|---|
 | No geometry (baseline) | 1.6014 ± 0.1032 | 1.3874 ± 0.1445 | 1.2309 ± 0.2888 | 2.3587 ± 0.8916 | 1.6486 ± 0.2623 |
 | Distance field (SDF) | 1.4256 ± 0.0222 | 1.1531 ± 0.1582 | 1.9861 ± 0.0912 | 2.2341 ± 0.3501 | 1.6520 ± 0.1024 |
 | Point cloud | 21.0218 ± 0.4346 | 20.8006 ± 1.3415 | 18.3182 ± 0.3213 | 20.1403 ± 0.8416 | 24.2320 ± 1.0609 |
-| Radius graph | 0.8564 ± 0.1179 | 0.6901 ± 0.0435 | – | – | – |
+| Radius graph | 0.8564 ± 0.1179 | 0.6901 ± 0.0435 | 0.7535 ± 0.3085 | 1.6528 ± 0.4914 | 1.6001 ± 0.6740 |
 
 | Lift abs. err. (median) | unseen_shape | full | aoa | reynolds | scarce |
 |---|---|---|---|---|---|
 | No geometry (baseline) | 0.1458 ± 0.0309 | 0.0678 ± 0.0059 | 0.1484 ± 0.0459 | 0.1912 ± 0.0654 | 0.1375 ± 0.0402 |
 | Distance field (SDF) | 0.0914 ± 0.0099 | 0.0570 ± 0.0057 | 0.1278 ± 0.0174 | 0.1767 ± 0.0171 | 0.1776 ± 0.0409 |
 | Point cloud | 0.0422 ± 0.0071 | 0.0310 ± 0.0067 | 0.0443 ± 0.0013 | 0.0560 ± 0.0025 | 0.0700 ± 0.0155 |
-| Radius graph | 0.0529 ± 0.0070 | 0.0414 ± 0.0027 | – | – | – |
+| Radius graph | 0.0529 ± 0.0070 | 0.0414 ± 0.0027 | 0.0558 ± 0.0112 | 0.0859 ± 0.0288 | 0.0846 ± 0.0348 |
 
 ## Generalization gap (unseen-shape / full-data test error)
 
@@ -154,49 +152,76 @@ Per seed, field MSE (vol.): unseen-shape / full-data (ratio).
 | Lift abs. err. | sdf − mesh_graph | 0.0184 [0.0120, 0.0256] | 0.0273 [0.0201, 0.0346] | 0.75 [0.65, 0.84] | 1.4e-19 | **yes** |
 | Lift abs. err. | point_cloud − mesh_graph | -0.0067 [-0.0129, -0.0022] | -0.0082 [-0.0133, -0.0034] | -0.27 [-0.42, -0.11] | 0.001 | **yes** |
 
-### aoa (pending, not compared: mesh_graph)
+### aoa
 
 | metric | comparison | median diff [95% CI] | Hodges–Lehmann [95% CI] | rank-biserial [95% CI] | p (Holm) | significant |
 |---|---|---|---|---|---|---|
-| Field MSE (vol.) | baseline − sdf | 0.1597 [0.1305, 0.1902] | 0.1937 [0.1659, 0.2270] | 0.95 [0.89, 1.00] | 9.5e-31 | **yes** |
-| Field MSE (vol.) | baseline − point_cloud | 0.3502 [0.2529, 0.4810] | 0.5589 [0.4191, 0.8539] | 0.99 [0.97, 1.00] | 1e-32 | **yes** |
-| Field MSE (vol.) | sdf − point_cloud | 0.1796 [0.0863, 0.2333] | 0.3291 [0.2268, 0.6012] | 0.98 [0.94, 1.00] | 3.1e-32 | **yes** |
+| Field MSE (vol.) | baseline − sdf | 0.1597 [0.1305, 0.1902] | 0.1937 [0.1659, 0.2270] | 0.95 [0.89, 1.00] | 1.9e-30 | **yes** |
+| Field MSE (vol.) | baseline − point_cloud | 0.3502 [0.2529, 0.4810] | 0.5589 [0.4191, 0.8539] | 0.99 [0.97, 1.00] | 1.7e-32 | **yes** |
+| Field MSE (vol.) | baseline − mesh_graph | 0.2768 [0.2120, 0.3966] | 0.4885 [0.3508, 0.6851] | 1.00 [0.99, 1.00] | 4.8e-33 | **yes** |
+| Field MSE (vol.) | sdf − point_cloud | 0.1796 [0.0863, 0.2333] | 0.3291 [0.2268, 0.6012] | 0.98 [0.94, 1.00] | 4.6e-32 | **yes** |
+| Field MSE (vol.) | sdf − mesh_graph | 0.0974 [0.0608, 0.1580] | 0.2667 [0.1609, 0.4180] | 0.98 [0.96, 1.00] | 4.2e-32 | **yes** |
+| Field MSE (vol.) | point_cloud − mesh_graph | -0.0405 [-0.0596, -0.0287] | -0.0642 [-0.0829, -0.0496] | -0.91 [-0.98, -0.82] | 2.9e-28 | **yes** |
 | Drag rel. err. | baseline − sdf | -0.5422 [-0.7722, -0.2802] | -0.5456 [-0.7422, -0.3451] | -0.42 [-0.55, -0.27] | 4.5e-07 | **yes** |
-| Drag rel. err. | baseline − point_cloud | -17.7466 [-19.4086, -9.7245] | -15.0316 [-17.0347, -13.6330] | -1.00 [-1.00, -1.00] | 2e-33 | **yes** |
-| Drag rel. err. | sdf − point_cloud | -16.3661 [-17.7378, -9.5801] | -14.5574 [-16.6394, -13.0562] | -1.00 [-1.00, -1.00] | 2e-33 | **yes** |
+| Drag rel. err. | baseline − point_cloud | -17.7466 [-19.4086, -9.7245] | -15.0316 [-17.0347, -13.6330] | -1.00 [-1.00, -1.00] | 3.9e-33 | **yes** |
+| Drag rel. err. | baseline − mesh_graph | 0.6580 [0.4128, 0.7492] | 0.6040 [0.4556, 0.7505] | 0.61 [0.48, 0.72] | 3.6e-13 | **yes** |
+| Drag rel. err. | sdf − point_cloud | -16.3661 [-17.7378, -9.5801] | -14.5574 [-16.6394, -13.0562] | -1.00 [-1.00, -1.00] | 3.9e-33 | **yes** |
+| Drag rel. err. | sdf − mesh_graph | 1.1317 [0.9913, 1.3105] | 1.1366 [1.0111, 1.2640] | 0.93 [0.88, 0.97] | 6.2e-29 | **yes** |
+| Drag rel. err. | point_cloud − mesh_graph | 18.3196 [10.7776, 19.3188] | 15.6609 [14.2725, 17.7536] | 1.00 [1.00, 1.00] | 3.9e-33 | **yes** |
 | Lift abs. err. | baseline − sdf | 0.0136 [0.0031, 0.0213] | 0.0182 [0.0085, 0.0294] | 0.30 [0.15, 0.45] | 0.00021 | **yes** |
-| Lift abs. err. | baseline − point_cloud | 0.0888 [0.0717, 0.1147] | 0.1403 [0.1080, 0.1756] | 0.93 [0.89, 0.97] | 2.5e-29 | **yes** |
-| Lift abs. err. | sdf − point_cloud | 0.0870 [0.0713, 0.1054] | 0.1123 [0.0900, 0.1425] | 0.92 [0.87, 0.96] | 1e-28 | **yes** |
+| Lift abs. err. | baseline − point_cloud | 0.0888 [0.0717, 0.1147] | 0.1403 [0.1080, 0.1756] | 0.93 [0.89, 0.97] | 5.1e-29 | **yes** |
+| Lift abs. err. | baseline − mesh_graph | 0.0745 [0.0568, 0.1088] | 0.1187 [0.0926, 0.1499] | 0.93 [0.87, 0.97] | 8.8e-29 | **yes** |
+| Lift abs. err. | sdf − point_cloud | 0.0870 [0.0713, 0.1054] | 0.1123 [0.0900, 0.1425] | 0.92 [0.87, 0.96] | 2e-28 | **yes** |
+| Lift abs. err. | sdf − mesh_graph | 0.0759 [0.0577, 0.0901] | 0.0912 [0.0734, 0.1156] | 0.92 [0.86, 0.96] | 2.5e-28 | **yes** |
+| Lift abs. err. | point_cloud − mesh_graph | -0.0132 [-0.0187, -0.0073] | -0.0154 [-0.0220, -0.0093] | -0.40 [-0.54, -0.25] | 2.4e-06 | **yes** |
 
-### reynolds (pending, not compared: mesh_graph)
+### reynolds
 
 | metric | comparison | median diff [95% CI] | Hodges–Lehmann [95% CI] | rank-biserial [95% CI] | p (Holm) | significant |
 |---|---|---|---|---|---|---|
 | Field MSE (vol.) | baseline − sdf | 0.0515 [0.0421, 0.0569] | 0.0501 [0.0370, 0.0633] | 0.33 [0.23, 0.43] | 1e-10 | **yes** |
-| Field MSE (vol.) | baseline − point_cloud | 0.2391 [0.2065, 0.2757] | 0.2789 [0.2513, 0.3107] | 0.95 [0.91, 0.98] | 1.8e-74 | **yes** |
-| Field MSE (vol.) | sdf − point_cloud | 0.1586 [0.1358, 0.1875] | 0.2154 [0.1898, 0.2481] | 0.98 [0.96, 1.00] | 1.2e-79 | **yes** |
+| Field MSE (vol.) | baseline − point_cloud | 0.2391 [0.2065, 0.2757] | 0.2789 [0.2513, 0.3107] | 0.95 [0.91, 0.98] | 4.6e-74 | **yes** |
+| Field MSE (vol.) | baseline − mesh_graph | 0.1913 [0.1683, 0.2208] | 0.2033 [0.1812, 0.2271] | 0.72 [0.65, 0.78] | 4.9e-43 | **yes** |
+| Field MSE (vol.) | sdf − point_cloud | 0.1586 [0.1358, 0.1875] | 0.2154 [0.1898, 0.2481] | 0.98 [0.96, 1.00] | 2.5e-79 | **yes** |
+| Field MSE (vol.) | sdf − mesh_graph | 0.0801 [0.0655, 0.1030] | 0.1306 [0.1083, 0.1575] | 0.81 [0.76, 0.87] | 3.3e-55 | **yes** |
+| Field MSE (vol.) | point_cloud − mesh_graph | -0.0497 [-0.0586, -0.0386] | -0.0678 [-0.0795, -0.0581] | -0.92 [-0.95, -0.89] | 3.7e-70 | **yes** |
 | Drag rel. err. | baseline − sdf | 0.0725 [-0.0658, 0.1753] | -0.0497 [-0.1827, 0.0764] | -0.04 [-0.14, 0.06] | 0.45 | no |
-| Drag rel. err. | baseline − point_cloud | -18.3682 [-19.1789, -17.5134] | -19.3905 [-20.3447, -18.4796] | -1.00 [-1.00, -1.00] | 1.7e-82 | **yes** |
-| Drag rel. err. | sdf − point_cloud | -17.7464 [-18.8096, -16.8977] | -19.1554 [-20.1317, -18.1944] | -1.00 [-1.00, -1.00] | 1.7e-82 | **yes** |
+| Drag rel. err. | baseline − point_cloud | -18.3682 [-19.1789, -17.5134] | -19.3905 [-20.3447, -18.4796] | -1.00 [-1.00, -1.00] | 3.4e-82 | **yes** |
+| Drag rel. err. | baseline − mesh_graph | 0.6820 [0.5988, 0.8018] | 0.7034 [0.6046, 0.8060] | 0.61 [0.53, 0.68] | 1.7e-31 | **yes** |
+| Drag rel. err. | sdf − point_cloud | -17.7464 [-18.8096, -16.8977] | -19.1554 [-20.1317, -18.1944] | -1.00 [-1.00, -1.00] | 3.4e-82 | **yes** |
+| Drag rel. err. | sdf − mesh_graph | 0.6329 [0.5110, 0.8016] | 0.8371 [0.7008, 0.9720] | 0.61 [0.54, 0.69] | 6.5e-32 | **yes** |
+| Drag rel. err. | point_cloud − mesh_graph | 18.7808 [18.0680, 19.7233] | 20.1162 [19.2122, 21.0635] | 1.00 [1.00, 1.00] | 3.4e-82 | **yes** |
 | Lift abs. err. | baseline − sdf | 0.0109 [-2.93e-04, 0.0180] | 0.0191 [0.0083, 0.0308] | 0.18 [0.08, 0.27] | 0.00052 | **yes** † |
-| Lift abs. err. | baseline − point_cloud | 0.1244 [0.0966, 0.1501] | 0.1565 [0.1399, 0.1732] | 0.96 [0.94, 0.98] | 1.7e-76 | **yes** |
-| Lift abs. err. | sdf − point_cloud | 0.1197 [0.1052, 0.1363] | 0.1403 [0.1273, 0.1541] | 0.95 [0.93, 0.97] | 7.1e-75 | **yes** |
+| Lift abs. err. | baseline − point_cloud | 0.1244 [0.0966, 0.1501] | 0.1565 [0.1399, 0.1732] | 0.96 [0.94, 0.98] | 3.4e-76 | **yes** |
+| Lift abs. err. | baseline − mesh_graph | 0.0925 [0.0848, 0.1048] | 0.1165 [0.1043, 0.1292] | 0.92 [0.90, 0.95] | 1.7e-70 | **yes** |
+| Lift abs. err. | sdf − point_cloud | 0.1197 [0.1052, 0.1363] | 0.1403 [0.1273, 0.1541] | 0.95 [0.93, 0.97] | 1.8e-74 | **yes** |
+| Lift abs. err. | sdf − mesh_graph | 0.0867 [0.0760, 0.0942] | 0.0997 [0.0888, 0.1114] | 0.87 [0.82, 0.90] | 3.8e-62 | **yes** |
+| Lift abs. err. | point_cloud − mesh_graph | -0.0329 [-0.0410, -0.0241] | -0.0393 [-0.0465, -0.0325] | -0.58 [-0.65, -0.50] | 1.5e-28 | **yes** |
 
 † Significant, but the bootstrap interval of the median paired difference includes zero: the test and that interval measure different things. The Hodges–Lehmann estimate and its interval belong to the Wilcoxon test; read these differences as small.
 
-### scarce (pending, not compared: mesh_graph)
+### scarce
 
 | metric | comparison | median diff [95% CI] | Hodges–Lehmann [95% CI] | rank-biserial [95% CI] | p (Holm) | significant |
 |---|---|---|---|---|---|---|
 | Field MSE (vol.) | baseline − sdf | -0.0120 [-0.0144, -0.0087] | -0.0105 [-0.0146, -0.0060] | -0.32 [-0.48, -0.17] | 6.8e-05 | **yes** |
-| Field MSE (vol.) | baseline − point_cloud | 0.2226 [0.1785, 0.2652] | 0.2738 [0.2319, 0.3210] | 1.00 [1.00, 1.00] | 4.3e-34 | **yes** |
-| Field MSE (vol.) | sdf − point_cloud | 0.2420 [0.1981, 0.2802] | 0.2846 [0.2458, 0.3263] | 1.00 [1.00, 1.00] | 4.3e-34 | **yes** |
-| Drag rel. err. | baseline − sdf | -0.1384 [-0.2768, 0.0427] | -0.1625 [-0.3111, -0.0322] | -0.20 [-0.34, -0.03] | 0.015 | **yes** † |
-| Drag rel. err. | baseline − point_cloud | -22.6344 [-24.3404, -20.5597] | -22.3892 [-24.0332, -20.6654] | -1.00 [-1.00, -1.00] | 5e-34 | **yes** |
-| Drag rel. err. | sdf − point_cloud | -22.8552 [-24.5039, -20.7208] | -22.3215 [-23.9449, -20.5665] | -1.00 [-1.00, -0.99] | 5e-34 | **yes** |
-| Lift abs. err. | baseline − sdf | -0.0391 [-0.0493, -0.0232] | -0.0364 [-0.0480, -0.0249] | -0.48 [-0.61, -0.33] | 5.2e-09 | **yes** |
-| Lift abs. err. | baseline − point_cloud | 0.0644 [0.0536, 0.0839] | 0.0780 [0.0638, 0.0946] | 0.83 [0.75, 0.90] | 3.3e-24 | **yes** |
-| Lift abs. err. | sdf − point_cloud | 0.1031 [0.0898, 0.1256] | 0.1202 [0.1064, 0.1339] | 0.95 [0.91, 0.99] | 4.8e-31 | **yes** |
+| Field MSE (vol.) | baseline − point_cloud | 0.2226 [0.1785, 0.2652] | 0.2738 [0.2319, 0.3210] | 1.00 [1.00, 1.00] | 8.6e-34 | **yes** |
+| Field MSE (vol.) | baseline − mesh_graph | 0.1589 [0.1311, 0.2061] | 0.2210 [0.1838, 0.2677] | 1.00 [1.00, 1.00] | 8.6e-34 | **yes** |
+| Field MSE (vol.) | sdf − point_cloud | 0.2420 [0.1981, 0.2802] | 0.2846 [0.2458, 0.3263] | 1.00 [1.00, 1.00] | 8.6e-34 | **yes** |
+| Field MSE (vol.) | sdf − mesh_graph | 0.1857 [0.1615, 0.2099] | 0.2319 [0.1982, 0.2708] | 1.00 [1.00, 1.00] | 8.6e-34 | **yes** |
+| Field MSE (vol.) | point_cloud − mesh_graph | -0.0341 [-0.0457, -0.0314] | -0.0448 [-0.0536, -0.0379] | -0.92 [-0.98, -0.84] | 6.1e-29 | **yes** |
+| Drag rel. err. | baseline − sdf | -0.1384 [-0.2768, 0.0427] | -0.1625 [-0.3111, -0.0322] | -0.20 [-0.34, -0.03] | 0.045 | **yes** † |
+| Drag rel. err. | baseline − point_cloud | -22.6344 [-24.3404, -20.5597] | -22.3892 [-24.0332, -20.6654] | -1.00 [-1.00, -1.00] | 9e-34 | **yes** |
+| Drag rel. err. | baseline − mesh_graph | -0.1405 [-0.3612, 0.2691] | 0.0770 [-0.1509, 0.3296] | 0.06 [-0.11, 0.21] | 0.5 | no |
+| Drag rel. err. | sdf − point_cloud | -22.8552 [-24.5039, -20.7208] | -22.3215 [-23.9449, -20.5665] | -1.00 [-1.00, -0.99] | 9e-34 | **yes** |
+| Drag rel. err. | sdf − mesh_graph | -0.0422 [-0.3014, 0.3296] | 0.3039 [0.0131, 0.6012] | 0.17 [-0.00, 0.32] | 0.08 | no |
+| Drag rel. err. | point_cloud − mesh_graph | 22.4746 [20.8359, 23.4605] | 22.5029 [21.0024, 23.9499] | 1.00 [1.00, 1.00] | 9e-34 | **yes** |
+| Lift abs. err. | baseline − sdf | -0.0391 [-0.0493, -0.0232] | -0.0364 [-0.0480, -0.0249] | -0.48 [-0.61, -0.33] | 1e-08 | **yes** |
+| Lift abs. err. | baseline − point_cloud | 0.0644 [0.0536, 0.0839] | 0.0780 [0.0638, 0.0946] | 0.83 [0.75, 0.90] | 6.6e-24 | **yes** |
+| Lift abs. err. | baseline − mesh_graph | 0.0491 [0.0258, 0.0714] | 0.0579 [0.0431, 0.0747] | 0.62 [0.51, 0.73] | 6.7e-14 | **yes** |
+| Lift abs. err. | sdf − point_cloud | 0.1031 [0.0898, 0.1256] | 0.1202 [0.1064, 0.1339] | 0.95 [0.91, 0.99] | 9.6e-31 | **yes** |
+| Lift abs. err. | sdf − mesh_graph | 0.0863 [0.0744, 0.1103] | 0.0974 [0.0851, 0.1106] | 0.94 [0.89, 0.97] | 8.1e-30 | **yes** |
+| Lift abs. err. | point_cloud − mesh_graph | -0.0075 [-0.0145, -0.0051] | -0.0138 [-0.0220, -0.0070] | -0.34 [-0.48, -0.19] | 2.6e-05 | **yes** |
 
 † Significant, but the bootstrap interval of the median paired difference includes zero: the test and that interval measure different things. The Hodges–Lehmann estimate and its interval belong to the Wilcoxon test; read these differences as small.
 
@@ -358,4 +383,18 @@ Exploratory comparisons (full; own Holm family per metric):
 | CD friction rel. | point_cloud − mesh_graph | 31.0686 [29.5755, 32.6812] | 32.2578 [31.0253, 33.5764] | 1.00 [1.00, 1.00] | 8.6e-34 | **yes** |
 
 † Significant, but the bootstrap interval of the median paired difference includes zero: the test and that interval measure different things. The Hodges–Lehmann estimate and its interval belong to the Wilcoxon test; read these differences as small.
+
+## RQ3: cost (protocol Section 6 and Amendment 4)
+
+Seed-0 unseen-shape model of each representation, first 20 unseen-shape test simulations, batch size 1, 2 warm-up runs then median of 5 repeats, GPU otherwise idle (NVIDIA GeForce RTX 4060 Laptop GPU, AMD Ryzen 9 7845HX with Radeon Graphics, torch 2.15.0+cu132). Times per simulation on the full mesh; end-to-end = sum of the parts; speed-up = 1,500 s (OpenFOAM, 25 min on 16 cores) ÷ end-to-end. Training: compiled step time in fast mode, projected to 720 simulations × 398 epochs. Training hours logged in each run are not comparable between models (shared GPU, power cuts; Amendment 4) and are not reported here.
+
+| model | parameters | geometry (s) | data prep. (s) | graph (s) | model (s) | forces (s) | end-to-end (s) | speed-up vs OpenFOAM | train step (ms) | training, projected (h) | peak GPU train / predict (GB) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| No geometry (baseline) | 75,690 | 0.000 | 0.019 | 0.000 | 0.050 | 0.246 | 0.315 | 4,755× | 7.2 | 0.57 | 0.29 / 0.06 |
+| Distance field (SDF) | 75,625 | 0.150 | 0.019 | 0.000 | 0.039 | 0.245 | 0.451 | 3,326× | 7.0 | 0.56 | 0.26 / 0.07 |
+| Point cloud | 75,092 | 0.001 | 0.019 | 0.000 | 0.012 | 0.245 | 0.277 | 5,421× | 5.4 | 0.43 | 0.20 / 0.07 |
+| Radius graph | 73,964 | 0.000 | 0.020 | 0.054 | 0.564 | 0.247 | 0.886 | 1,693× | 118.6 | 9.44 | 3.91 / 0.80 |
+| a: coordinates + inlet only | 74,964 | 0.000 | 0.019 | 0.000 | 0.012 | 0.246 | 0.277 | 5,418× | 5.6 | 0.45 | 0.20 / 0.07 |
+| c: + distance | 75,028 | 0.149 | 0.019 | 0.000 | 0.013 | 0.245 | 0.427 | 3,512× | 5.7 | 0.45 | 0.20 / 0.07 |
+| d: + normals + distance | 75,156 | 0.150 | 0.019 | 0.000 | 0.012 | 0.244 | 0.425 | 3,534× | 5.7 | 0.46 | 0.20 / 0.07 |
 

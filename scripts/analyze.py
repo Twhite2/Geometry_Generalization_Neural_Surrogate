@@ -393,6 +393,35 @@ def main():
         pd.concat(sup_cmp).to_csv(os.path.join(OUT_DIR, "supporting_comparisons_drag.csv"),
                                   index=False)
 
+    # ------------------------------------------------------------- RQ3 timing
+    tpath = "reports/timing.csv"
+    if os.path.exists(tpath):
+        tm = pd.read_csv(tpath)
+        names = {**LABEL, **{k: v for k, v in ABL.items() if k not in LABEL}}
+        rows = []
+        for r in tm.itertuples():
+            rows.append({"model": names.get(r.rep, r.rep), "parameters": f"{r.n_params:,}",
+                         "geometry (s)": f"{r.t_geometry:.3f}", "data prep. (s)": f"{r.t_data:.3f}",
+                         "graph (s)": f"{r.t_graph:.3f}", "model (s)": f"{r.t_model_only:.3f}",
+                         "forces (s)": f"{r.t_forces:.3f}",
+                         "end-to-end (s)": f"{r.t_end_to_end:.3f}",
+                         "speed-up vs OpenFOAM": f"{r.speedup_vs_openfoam:,.0f}×",
+                         "train step (ms)": f"{r.train_step_ms:.1f}",
+                         "training, projected (h)": f"{r.train_projected_hours:.2f}",
+                         "peak GPU train / predict (GB)":
+                             f"{r.train_peak_gpu_gb:.2f} / {r.predict_peak_gpu_gb:.2f}"})
+        rt = pd.DataFrame(rows).set_index("model")
+        md += ["## RQ3: cost (protocol Section 6 and Amendment 4)", "",
+               f"Seed-0 unseen-shape model of each representation, first 20 unseen-shape test "
+               f"simulations, batch size 1, 2 warm-up runs then median of 5 repeats, GPU otherwise "
+               f"idle ({tm.gpu.iloc[0]}, {tm.cpu.iloc[0]}, torch {tm.torch.iloc[0]}). Times per "
+               "simulation on the full mesh; end-to-end = sum of the parts; speed-up = 1,500 s "
+               "(OpenFOAM, 25 min on 16 cores) ÷ end-to-end. Training: compiled step time in fast "
+               "mode, projected to 720 simulations × 398 epochs. Training hours logged in each "
+               "run are not comparable between models (shared GPU, power cuts; Amendment 4) and "
+               "are not reported here.", "", md_table(rt), ""]
+        rt.to_csv(os.path.join(OUT_DIR, "rq3_timing.csv"))
+
     with open(OUT_MD, "w") as f:
         f.write("\n".join(md) + "\n")
     print(f"wrote {OUT_MD} and {OUT_DIR}/")

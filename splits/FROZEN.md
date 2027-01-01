@@ -115,3 +115,13 @@ Primary metrics unchanged; re-evaluation of the 63 finished non-graph runs repro
 |---|---|
 | `configs/protocol.md` | `83b13061e34bdcebfc39668fd126a1c12d122d97152b060adfea06d7e283605e` |
 | `scripts/analyze.py` | `818b57afe8d84056f6330c3415932e48c3cd597e05904c4e5677414f441ce1cf` |
+
+## Final results (2027-01-01): experiment complete, 78 main runs + timing
+
+| file | sha256 |
+|---|---|
+| `scripts/analyze.py` | `28f4c85768f3d3b94c8a9863da367e85c09def77096aca891ffb3b7516ef02ed` |
+| `reports/results.md` | `6998065ff58ee03d3f30d4f0295f5363d8b4342f5046c121985f14f2c92d57f0` |
+| `reports/timing.csv` | `d556f760e82b2b831762a0c9cf20bd5b074feae097bd6f5e3acef71fb38cecde` |
+| `reports/results/comparisons_ablation.csv` | `b1c275419342ef0d4cd1d27d93e6d351dff2e7c063ec027a2dbf2f155f0771e2` |
+| `reports/results/comparisons_main.csv` | `8c8254fb85ab963c821a47417fa70ae5b533ba71f01d055bfffbf23e3bc3a3c2` |

@@ -120,8 +120,27 @@ Primary metrics unchanged; re-evaluation of the 63 finished non-graph runs repro
 
 | file | sha256 |
 |---|---|
-| `scripts/analyze.py` | `94d62ae96d3219ee6467fb74f876e1d6c83ec6defa0e8c33d1ba7ec048477e24` |
-| `reports/results.md` | `f1591191b48b641617e1e895208f2143cfa2c53cf6d9e8cd699c754fc16946a8` |
+| `scripts/analyze.py` | `4cbf82394e375e4a8a1afb2e21f2fa54c20cc01855824a4bbc86a2d65b084b0d` |
+| `reports/results.md` | `69fd4d667e0f9596030d3cfa0d4a90657138650b4ad9711489610de0c744b79e` |
 | `reports/timing.csv` | `d556f760e82b2b831762a0c9cf20bd5b074feae097bd6f5e3acef71fb38cecde` |
 | `reports/results/comparisons_ablation.csv` | `b1c275419342ef0d4cd1d27d93e6d351dff2e7c063ec027a2dbf2f155f0771e2` |
 | `reports/results/comparisons_main.csv` | `8c8254fb85ab963c821a47417fa70ae5b533ba71f01d055bfffbf23e3bc3a3c2` |
+| `configs/protocol.md` | `99b85f679535cca3524770457f3f865d8986daf7ae3b3dadb020e66f800da279` |
+| `scripts/make_figures.py` | `5b8c01cc220bc7badb3423a3db95ffa90b03e361bad40a6549d404038e2934a7` |
+| `scripts/check_resume.py` | `8128e59864d8d16bd832cdc1613c8f3f6f1210f755a87645219f7b8db7f9dda8` |
+| `reports/resume_check.md` | `786368b693a158470b3067bbb12ca359c4193a6bf5b2823ed6f705c93ef888c9` |
+| `reports/results/comparisons_regions.csv` | `a7adcc64f2ed08336dd2847050516e3d943b01190725165f96b9dc399e916724` |
+| `reports/results/seed_diagnostics.csv` | `349cd0f10b36431f4e6e6b16e87ae4ab25cc5a535baf2286b0f60406817b875d` |
+| `reports/figures/bl_profiles_hard.png` | `a3523f2949f191048f3c2d5965a2b6c4daff5c1de1b0a764ef3238a411ea683a` |
+| `reports/figures/bl_profiles_typical.png` | `398e43823e9cd6341739d1f1fbd50e4207cb6794c4f8a6feb634aabc65222547` |
+| `reports/figures/fields_hard_cp.png` | `13b9aecaed2fd36bcebe98c5f8a5dc6b614e84485ea9f07e28e3212d0dfa8a61` |
+| `reports/figures/fields_hard_ux.png` | `e3445d631450e7eb48d27edd3900869222727d1afc21d78c1259d45c3453e600` |
+| `reports/figures/fields_typical_cp.png` | `47f5fb288b29ca7f52ff87aaf4652c039a05ef2af0455ce972e3f5f113d9cbfe` |
+| `reports/figures/fields_typical_ux.png` | `f4f31c9faf4a6a2bc9348fe65bc7fc957472f308f1c418ffaf9c0fc56adcfd56` |
+| `reports/figures/forces_scatter.png` | `d4c449641ceda4ad815739030d28c1629b8dfbd8636af2cf2ce21730bea790f7` |
+| `reports/figures/pareto.png` | `f6289051967b91eb47ef6dd045456380887b2a74739a42f5c596f2952550fc33` |
+| `reports/figures/per_seed.png` | `9febfc0f9c7103410f8dcc358b3b109bb0f871895105c2f4abda4a9cf91675c0` |
+| `reports/figures/regions.png` | `1b4cf01a2b5c033575437e6bdf7b8945264f0f5dc8bbd77a3cfdec18330080f7` |
+| `reports/figures/regions_sensitivity.png` | `8f15a7453cf0998fefcd3a5301c50556af3b9642f6adf0e8cfe859caad7304d7` |
+| `reports/figures/surface_hard.png` | `fd4a452a83e702ef7375da9d357bde01eb4bfd61b30b4a6adc6dc2680876523b` |
+| `reports/figures/surface_typical.png` | `59e15d130de94a7d8c7d97a04df7cca0d950f8b32f7cc3c9bb84b1e8461c8c7f` |

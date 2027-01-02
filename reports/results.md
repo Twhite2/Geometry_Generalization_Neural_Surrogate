@@ -114,6 +114,16 @@ Per seed, field MSE (vol.) on every split: mean / median over test simulations. 
 | scarce | Point cloud | 0.1300 / 0.0662 | 0.1341 / 0.0465 | 0.1239 / 0.0676 |
 | scarce | Radius graph | 0.1915 / 0.1145 | 0.1651 / 0.0896 | 0.1874 / 0.1023 |
 
+Radius graph on the Reynolds split, field MSE (vol.) mean / median by Reynolds band (training range 3–5 M). Best validation loss per seed: seed 0 0.0917 (epoch 390, 1 session), seed 1 0.0862 (epoch 390, 3 sessions), seed 2 0.0815 (epoch 390, 1 session). Validation simulations come from the training range, so validation cannot show extrapolation quality. Full numbers: `reports/results/seed_diagnostics.csv`, `reynolds_by_band.csv`, `reynolds_graph_worst.csv`.
+
+| Reynolds band | test sims | seed 0 | seed 1 | seed 2 |
+|---|---|---|---|---|
+| 2.0–2.5 M | 125 | 0.3169 / 0.0751 | 0.3097 / 0.2123 | 0.0777 / 0.0650 |
+| 2.5–3.0 M | 127 | 0.0894 / 0.0445 | 0.1193 / 0.0570 | 0.0514 / 0.0375 |
+| 3.0–5.0 M | 2 | 0.0426 / 0.0426 | 0.0436 / 0.0436 | 0.0439 / 0.0439 |
+| 5.0–5.5 M | 108 | 0.1431 / 0.0882 | 0.1974 / 0.0943 | 0.1358 / 0.0924 |
+| 5.5–6.0 M | 128 | 0.3247 / 0.1766 | 0.9336 / 0.2032 | 0.3254 / 0.2028 |
+
 ## Unseen-shape test set by NACA family
 
 | model | family | Field MSE (vol.) | Drag rel. err. | Lift abs. err. |
@@ -260,6 +270,60 @@ Normalised MSE per region, mean over the four fields (per-field values in `repor
 | Distance field (SDF) | 0.1177 ± 0.0013 | 0.3217 ± 0.0046 | 0.8665 ± 0.0085 | 0.0518 ± 5.59e-04 |
 | Point cloud | 0.0694 ± 0.0164 | 0.1745 ± 0.0932 | 0.1987 ± 0.0100 | 0.0429 ± 0.0026 |
 | Radius graph | 0.1707 ± 0.0018 | 0.0957 ± 0.0030 | 0.8065 ± 0.0152 | 0.0497 ± 5.60e-05 |
+
+Pairwise comparisons by region (unseen_shape, 0.02 m; Holm within each region):
+
+| metric | comparison | median diff [95% CI] | Hodges–Lehmann [95% CI] | rank-biserial [95% CI] | p (Holm) | significant |
+|---|---|---|---|---|---|---|
+| Trailing edge MSE | baseline − sdf | 0.0392 [0.0335, 0.0446] | 0.0526 [0.0441, 0.0614] | 0.97 [0.91, 1.00] | 1.3e-31 | **yes** |
+| Trailing edge MSE | baseline − point_cloud | 0.0681 [0.0511, 0.0842] | 0.0802 [0.0686, 0.0923] | 0.94 [0.89, 0.98] | 2.7e-30 | **yes** |
+| Trailing edge MSE | baseline − mesh_graph | 0.0041 [0.0034, 0.0050] | 0.0041 [0.0031, 0.0050] | 0.52 [0.38, 0.65] | 2.2e-10 | **yes** |
+| Trailing edge MSE | sdf − point_cloud | 0.0180 [0.0156, 0.0231] | 0.0231 [0.0180, 0.0309] | 0.68 [0.56, 0.79] | 1.3e-16 | **yes** |
+| Trailing edge MSE | sdf − mesh_graph | -0.0358 [-0.0440, -0.0323] | -0.0478 [-0.0559, -0.0404] | -0.98 [-1.00, -0.94] | 2.5e-32 | **yes** |
+| Trailing edge MSE | point_cloud − mesh_graph | -0.0671 [-0.0827, -0.0464] | -0.0766 [-0.0878, -0.0662] | -0.94 [-0.97, -0.89] | 4.9e-30 | **yes** |
+| Boundary layer MSE | baseline − sdf | 0.2351 [0.1966, 0.2653] | 0.2588 [0.2268, 0.2960] | 0.99 [0.97, 1.00] | 2.5e-33 | **yes** |
+| Boundary layer MSE | baseline − point_cloud | 0.2488 [0.1987, 0.2867] | 0.2764 [0.2325, 0.3341] | 0.88 [0.79, 0.95] | 2.3e-26 | **yes** |
+| Boundary layer MSE | baseline − mesh_graph | 0.2661 [0.2225, 0.2982] | 0.3064 [0.2616, 0.3621] | 1.00 [1.00, 1.00] | 8.7e-34 | **yes** |
+| Boundary layer MSE | sdf − point_cloud | 0.0023 [-0.0028, 0.0085] | 0.0111 [0.0021, 0.0276] | 0.21 [0.05, 0.37] | 0.01 | **yes** † |
+| Boundary layer MSE | sdf − mesh_graph | 0.0127 [0.0062, 0.0235] | 0.0339 [0.0189, 0.0661] | 0.53 [0.39, 0.64] | 2.2e-10 | **yes** |
+| Boundary layer MSE | point_cloud − mesh_graph | 0.0153 [0.0138, 0.0177] | 0.0174 [0.0138, 0.0221] | 0.57 [0.43, 0.69] | 9.6e-12 | **yes** |
+| Wake MSE | baseline − sdf | 0.0011 [-0.0036, 0.0056] | 0.0014 [-0.0038, 0.0061] | 0.04 [-0.12, 0.20] | 1 | no |
+| Wake MSE | baseline − point_cloud | 0.3024 [0.2529, 0.3923] | 0.4096 [0.3386, 0.5052] | 0.98 [0.94, 1.00] | 1.5e-32 | **yes** |
+| Wake MSE | baseline − mesh_graph | 0.0035 [-0.0019, 0.0081] | 0.0015 [-0.0046, 0.0072] | 0.04 [-0.12, 0.21] | 1 | no |
+| Wake MSE | sdf − point_cloud | 0.2993 [0.2421, 0.4067] | 0.4049 [0.3396, 0.5052] | 0.98 [0.94, 1.00] | 1.5e-32 | **yes** |
+| Wake MSE | sdf − mesh_graph | 0.0014 [-0.0022, 0.0065] | 7.46e-04 [-0.0038, 0.0051] | 0.02 [-0.13, 0.18] | 1 | no |
+| Wake MSE | point_cloud − mesh_graph | -0.3144 [-0.4049, -0.2433] | -0.4129 [-0.5219, -0.3418] | -0.98 [-1.00, -0.94] | 1.5e-32 | **yes** |
+| Far field MSE | baseline − sdf | 0.0246 [0.0218, 0.0294] | 0.0288 [0.0249, 0.0331] | 0.98 [0.95, 1.00] | 5.6e-33 | **yes** |
+| Far field MSE | baseline − point_cloud | 0.0300 [0.0262, 0.0327] | 0.0357 [0.0310, 0.0413] | 1.00 [1.00, 1.00] | 8.6e-34 | **yes** |
+| Far field MSE | baseline − mesh_graph | 0.0263 [0.0229, 0.0300] | 0.0307 [0.0266, 0.0354] | 1.00 [0.99, 1.00] | 9e-34 | **yes** |
+| Far field MSE | sdf − point_cloud | 0.0030 [0.0024, 0.0037] | 0.0041 [0.0033, 0.0053] | 0.96 [0.92, 0.99] | 1.4e-31 | **yes** |
+| Far field MSE | sdf − mesh_graph | 0.0018 [0.0014, 0.0020] | 0.0019 [0.0016, 0.0022] | 0.64 [0.51, 0.76] | 5.6e-15 | **yes** |
+| Far field MSE | point_cloud − mesh_graph | -9.07e-04 [-0.0014, -3.39e-04] | -0.0021 [-0.0031, -0.0013] | -0.60 [-0.71, -0.48] | 1.6e-13 | **yes** |
+
+† Significant, but the bootstrap interval of the median paired difference includes zero: the test and that interval measure different things. The Hodges–Lehmann estimate and its interval belong to the Wilcoxon test; read these differences as small.
+
+### Sensitivity: boundary-layer cut-off (supporting, descriptive only)
+
+Same table at every pre-registered cut-off (0.02 m is the main value). The cut-off moves nodes between the boundary layer and the wake / far field; the trailing-edge region (first in priority) does not change. Not part of the Holm-corrected tests (protocol Section 3).
+
+| cut-off (m) | model | trailing edge | boundary layer | wake | far field |
+|---|---|---|---|---|---|
+| 0.01 | No geometry (baseline) | 0.1762 ± 0.0041 | 0.6465 ± 0.0113 | 0.8032 ± 0.0159 | 0.1340 ± 0.0030 |
+| 0.01 | Distance field (SDF) | 0.1177 ± 0.0013 | 0.3443 ± 0.0055 | 0.8665 ± 0.0085 | 0.0597 ± 8.96e-04 |
+| 0.01 | Point cloud | 0.0694 ± 0.0164 | 0.1834 ± 0.1036 | 0.1987 ± 0.0100 | 0.0489 ± 0.0028 |
+| 0.01 | Radius graph | 0.1707 ± 0.0018 | 0.0932 ± 0.0034 | 0.8065 ± 0.0152 | 0.0573 ± 2.06e-04 |
+| 0.02 | No geometry (baseline) | 0.1762 ± 0.0041 | 0.6313 ± 0.0098 | 0.8032 ± 0.0159 | 0.0883 ± 0.0022 |
+| 0.02 | Distance field (SDF) | 0.1177 ± 0.0013 | 0.3217 ± 0.0046 | 0.8665 ± 0.0085 | 0.0518 ± 5.59e-04 |
+| 0.02 | Point cloud | 0.0694 ± 0.0164 | 0.1745 ± 0.0932 | 0.1987 ± 0.0100 | 0.0429 ± 0.0026 |
+| 0.02 | Radius graph | 0.1707 ± 0.0018 | 0.0957 ± 0.0030 | 0.8065 ± 0.0152 | 0.0497 ± 5.60e-05 |
+| 0.04 | No geometry (baseline) | 0.1762 ± 0.0041 | 0.6089 ± 0.0087 | 0.8032 ± 0.0159 | 0.0417 ± 0.0014 |
+| 0.04 | Distance field (SDF) | 0.1177 ± 0.0013 | 0.3094 ± 0.0038 | 0.8665 ± 0.0085 | 0.0303 ± 1.29e-04 |
+| 0.04 | Point cloud | 0.0694 ± 0.0164 | 0.1734 ± 0.0852 | 0.1987 ± 0.0100 | 0.0246 ± 0.0015 |
+| 0.04 | Radius graph | 0.1707 ± 0.0018 | 0.1039 ± 0.0026 | 0.8065 ± 0.0152 | 0.0294 ± 1.79e-04 |
+| 0.08 | No geometry (baseline) | 0.1762 ± 0.0041 | 0.5707 ± 0.0078 | 0.8564 ± 0.0151 | 0.0123 ± 9.00e-04 |
+| 0.08 | Distance field (SDF) | 0.1177 ± 0.0013 | 0.2988 ± 0.0033 | 0.9210 ± 0.0094 | 0.0092 ± 1.74e-04 |
+| 0.08 | Point cloud | 0.0694 ± 0.0164 | 0.1689 ± 0.0766 | 0.2052 ± 0.0130 | 0.0051 ± 5.30e-04 |
+| 0.08 | Radius graph | 0.1707 ± 0.0018 | 0.1137 ± 0.0022 | 0.8610 ± 0.0154 | 0.0088 ± 1.11e-04 |
 
 ## Ablation: fixed PointNet encoder, geometric inputs varied
 

@@ -331,3 +331,18 @@ Findings from the validation run:
   and split, so that seed spread can be traced to a few test simulations (for example the
   radius graph on the Reynolds split, seed 1; the point cloud on the angle-of-attack split,
   seed 2).
+- **Completing pre-registered reporting (2027-01-02):**
+  - *RQ2 tests:* paired Wilcoxon tests of the per-simulation region errors (mean of the four
+    fields, 0.02 m), Holm within each region, as implied by thesis Section 3.4.3 ("fails in a
+    region if its error there is significantly higher").
+  - *Boundary-layer sensitivity:* the region table at 0.01, 0.02, 0.04 and 0.08 m (Section 3,
+    Amendment 1), descriptive only. The columns were computed at evaluation time for every
+    run; only the reporting was missing.
+  - *Figures* (`scripts/make_figures.py` → `reports/figures/`): fields, Cp / Cf, boundary-layer
+    profiles at x = 0.1, 0.3, 0.6, 0.9 (Section 6), force scatter, regions, sensitivity,
+    per-seed errors and the accuracy–cost plot (thesis Section 3.4.4).
+  - *Seed diagnostics* (`reports/results/seed_diagnostics.csv`, `reynolds_by_band.csv`,
+    `reynolds_graph_worst.csv`).
+  - *Resume check* (`scripts/check_resume.py` → `reports/resume_check.md`): a run killed with
+    SIGKILL mid-epoch and resumed is bitwise identical to an uninterrupted run (weights,
+    optimiser state, learning rate, losses).

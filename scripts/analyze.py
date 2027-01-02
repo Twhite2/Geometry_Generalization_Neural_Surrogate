@@ -8,7 +8,8 @@ statistics for that split. Re-run any time; it is final once every run has finis
   RQ1  headline table on the unseen-shape test set (primary metrics, seed mean ± sd),
        all splits, generalization gap (unseen-shape / full-data), per-family errors,
        pairwise Wilcoxon tests with Holm correction within each metric and split
-  RQ2  region errors at the main boundary-layer cut-off (0.02 m) on the unseen-shape test set
+  RQ2  region errors at the main boundary-layer cut-off (0.02 m) on the unseen-shape test set,
+       paired tests per region, and the boundary-layer sensitivity table (0.01-0.08 m)
   Ablation  fixed PointNet encoder, variants a-d, full-data and unseen-shape splits
 
 Usage (from code/):  .venv/bin/python scripts/analyze.py
@@ -131,6 +132,75 @@ def comparisons_md(cmp):
                 "Hodges–Lehmann estimate and its interval belong to the Wilcoxon test; read "
                 "these differences as small.")
     return out
+
+
+RE_BANDS = [2.0e6, 2.5e6, 3.0e6, 5.0e6, 5.5e6, 6.0e6 + 1]
+
+
+def seed_diagnostics(md):
+    """Numbers behind the per-seed explanations, saved as CSV (all splits and models):
+    seed_diagnostics.csv   per run: mean / median field error, share of the 5 worst
+                           simulations, worst simulation, best validation loss, sessions
+    reynolds_by_band.csv   Reynolds split: mean / median field error per Reynolds band
+    reynolds_graph_worst.csv  radius graph, Reynolds split: the 10 worst simulations of
+                           seed 1 with their Reynolds number, angle and every seed's error"""
+    rows, bands = [], []
+    for task in TASKS:
+        for r in MAIN + [a for a in ABL if a not in MAIN]:
+            for run in sorted(glob.glob(os.path.join(RUNS, task, r, "*"))):
+                ps = os.path.join(run, "test_per_sim.csv")
+                if not os.path.exists(ps):
+                    continue
+                df = pd.read_csv(ps, index_col="name")
+                h = pd.read_csv(os.path.join(run, "history.csv"))
+                with open(os.path.join(run, "config.json")) as f:
+                    cfg = json.load(f)
+                v = h.dropna(subset=["val_loss"])
+                e = df["mse_vol_all"].sort_values(ascending=False)
+                rows.append(dict(split=task, model=r, seed=cfg["seed"], mean=e.mean(),
+                                 median=e.median(), top5_share=e.head(5).sum() / e.sum(),
+                                 mean_without_top5=e.iloc[5:].mean(), worst_sim=e.index[0],
+                                 worst_error=e.iloc[0],
+                                 best_val_loss=v.val_loss.min(),
+                                 best_val_epoch=int(v.loc[v.val_loss.idxmin(), "epoch"]) + 1,
+                                 final_train_loss=h.train_loss.iloc[-1],
+                                 sessions=cfg.get("sessions", 1)))
+                if task == "reynolds" and r in MAIN:
+                    b = pd.cut(df["reynolds"], RE_BANDS, right=False)
+                    g = df.groupby(b, observed=True)["mse_vol_all"]
+                    for band, s in g:
+                        bands.append(dict(model=r, seed=cfg["seed"],
+                                          re_band=f"{band.left / 1e6:.1f}–{min(band.right, 6e6) / 1e6:.1f} M",
+                                          n=len(s), mean=s.mean(), median=s.median()))
+    diag = pd.DataFrame(rows)
+    diag.to_csv(os.path.join(OUT_DIR, "seed_diagnostics.csv"), index=False)
+    bands = pd.DataFrame(bands)
+    bands.to_csv(os.path.join(OUT_DIR, "reynolds_by_band.csv"), index=False)
+    g = [pd.read_csv(p, index_col="name")["mse_vol_all"].rename(f"seed {i}") for i, p in
+         enumerate(sorted(glob.glob(os.path.join(RUNS, "reynolds", "mesh_graph", "*",
+                                                 "test_per_sim.csv"))))]
+    if len(g) == 3:
+        meta = pd.read_csv(glob.glob(os.path.join(RUNS, "reynolds", "mesh_graph", "*",
+                                                  "test_per_sim.csv"))[0], index_col="name")
+        worst = pd.concat(g, axis=1).join(meta[["reynolds", "aoa_deg"]])
+        worst = worst.sort_values("seed 1", ascending=False).head(10)
+        worst.to_csv(os.path.join(OUT_DIR, "reynolds_graph_worst.csv"))
+    gb = bands[bands.model == "mesh_graph"]
+    if not gb.empty:
+        t = gb.assign(cell=[f"{fmt(a)} / {fmt(b)}" for a, b in zip(gb["mean"], gb["median"])]) \
+            .pivot(index="re_band", columns="seed", values="cell")
+        t.columns = [f"seed {c}" for c in t.columns]
+        t.insert(0, "test sims", gb.groupby("re_band")["n"].first())
+        t.index.name = "Reynolds band"
+        dg = diag[(diag.split == "reynolds") & (diag.model == "mesh_graph")]
+        md += ["Radius graph on the Reynolds split, field MSE (vol.) mean / median by Reynolds "
+               "band (training range 3–5 M). Best validation loss per seed: "
+               + ", ".join(f"seed {s.seed} {s.best_val_loss:.4f} (epoch {s.best_val_epoch}, "
+                           f"{s.sessions} session{'s' if s.sessions > 1 else ''})"
+                           for s in dg.itertuples())
+               + ". Validation simulations come from the training range, so validation cannot "
+               "show extrapolation quality. Full numbers: `reports/results/seed_diagnostics.csv`, "
+               "`reynolds_by_band.csv`, `reynolds_graph_worst.csv`.", "", md_table(t), ""]
 
 
 def main():
@@ -276,6 +346,7 @@ def main():
     ps = pd.DataFrame(rows)
     md += [md_table(ps, index=False), ""]
     ps.to_csv(os.path.join(OUT_DIR, "per_seed_field_mse_all_splits.csv"), index=False)
+    seed_diagnostics(md)
 
     # per family (unseen shape)
     md += ["## Unseen-shape test set by NACA family", ""]
@@ -335,6 +406,48 @@ def main():
     md += [md_table(reg), ""]
     pd.DataFrame(per_field).to_csv(os.path.join(OUT_DIR, "regions_unseen_shape.csv"),
                                    index=False)
+
+    # RQ2 tests (Section 3.4.3: a representation "fails in a region if its error there is
+    # significantly higher"): per-simulation region error = mean over the four fields at the
+    # main cut-off; Wilcoxon, Holm within each region (same rules as Section 3.4.5).
+    reg_label = {f"reg_{r}": r.replace("_", " ").capitalize() + " MSE" for r in REGIONS}
+    done = [r for r in MAIN if complete[("unseen_shape", r)]]
+    if len(done) >= 2:
+        frames = {}
+        for r in done:
+            frames[r] = []
+            for df in data[("unseen_shape", r)][0]:
+                df = df.copy()
+                for reg_name in REGIONS:
+                    df[f"reg_{reg_name}"] = df[[f"mse_{reg_name}_{f}" for f in FIELDS]].mean(axis=1)
+                frames[r].append(df)
+        avg = stats.seed_average(frames)
+        cmp = compare(avg, list(reg_label))
+        cmp.insert(0, "task", "unseen_shape")
+        cmp.to_csv(os.path.join(OUT_DIR, "comparisons_regions.csv"), index=False)
+        md += ["Pairwise comparisons by region (unseen_shape, 0.02 m; Holm within each region):",
+               "", comparisons_md(cmp.assign(metric=cmp.metric.map(reg_label))), ""]
+
+    # boundary-layer sensitivity (protocol Section 3, Amendment 1): descriptive only
+    md += ["### Sensitivity: boundary-layer cut-off (supporting, descriptive only)", "",
+           "Same table at every pre-registered cut-off (0.02 m is the main value). The cut-off "
+           "moves nodes between the boundary layer and the wake / far field; the trailing-edge "
+           "region (first in priority) does not change. Not part of the Holm-corrected tests "
+           "(protocol Section 3).", ""]
+    rows = []
+    for delta in (0.01, 0.02, 0.04, 0.08):
+        for r in MAIN:
+            sims = data[("unseen_shape", r)][0]
+            if not sims or f"reg{delta:g}_wake_ux" not in sims[0]:
+                continue
+            row = {"cut-off (m)": f"{delta:g}", "model": LABEL[r] + mark(r, "unseen_shape")}
+            for reg_name in REGIONS:
+                cols = [f"reg{delta:g}_{reg_name}_{f}" for f in FIELDS]
+                row[reg_name.replace("_", " ")] = pm([df[cols].mean(axis=1).mean() for df in sims])
+            rows.append(row)
+    sens = pd.DataFrame(rows)
+    md += [md_table(sens, index=False), ""]
+    sens.to_csv(os.path.join(OUT_DIR, "regions_sensitivity_unseen_shape.csv"), index=False)
 
     # ------------------------------------------------------------- ablation
     md += ["## Ablation: fixed PointNet encoder, geometric inputs varied", ""]
